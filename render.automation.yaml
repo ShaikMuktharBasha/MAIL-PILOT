@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+
+services:
+  - name: mailpilot-automation
+    type: web
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./infrastructure/docker/Dockerfile.free
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MAIL_SANDBOX
+        value: "true"
+      - key: EMBEDDED_JOBS
+        value: "true"
+      - key: STORAGE_IN_DATABASE
+        value: "true"
+      - key: SECRET_KEY
+        fromService:
+          name: mailpilot-free-3e14
+          type: web
+          envVarKey: SECRET_KEY
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mailpilot-free-db-3e14
+          property: connectionString
