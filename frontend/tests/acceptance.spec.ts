@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("registers, imports recruiters, uploads a resume, and queues a reviewed sandbox campaign", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Make every email count." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run your job search from one inbox.", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Create your workspace" }).click();
   await page.getByLabel("Full name").fill("Taylor Candidate");
   await page.getByLabel("Email address").fill("candidate@example.com");

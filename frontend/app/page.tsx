@@ -1,28 +1,133 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, CalendarClock, Check, Inbox, Send, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, Check, ClipboardList, Inbox, Send } from "lucide-react";
 import { Brand } from "@/components/brand";
+import styles from "./landing.module.css";
+
+export const metadata: Metadata = {
+  title: { absolute: "MailPilot — Email and recruiter outreach" },
+  description: "Review recruiter outreach, manage email replies, and track applications and follow-ups in MailPilot.",
+};
+
+const sampleOutreach = [
+  { initials: "NS", company: "Northstar Studio", role: "Product design internship", status: "Ready to review", tone: "review" },
+  { initials: "FL", company: "Fieldwork Labs", role: "Frontend engineer", status: "Replied", tone: "reply" },
+  { initials: "FS", company: "Forma Systems", role: "Platform engineer", status: "Follow-up due", tone: "followUp" },
+] as const;
+
+const features = [
+  { icon: Inbox, title: "Manage your inbox", detail: "Read replies, compose messages, and keep recruiter conversations together." },
+  { icon: Send, title: "Review recruiter outreach", detail: "Personalize drafts for each recipient and review every message before scheduling." },
+  { icon: ClipboardList, title: "Track applications", detail: "Record application updates, see who replied, and set a date for your next follow-up." },
+];
+
+const workflow = [
+  { title: "Prepare your outreach", detail: "Import contacts, choose a template, and attach the right résumé." },
+  { title: "Review each message", detail: "Check the subject and body for each recipient before approving a campaign." },
+  { title: "Follow up on replies", detail: "Track the conversation alongside the application and set a reminder when you need one." },
+];
+
+function WorkspacePreview() {
+  return (
+    <figure className={styles.preview} aria-labelledby="workspace-preview">
+      <figcaption id="workspace-preview" className={styles.previewCaption}>Example workspace</figcaption>
+      <div className={styles.previewWindow}>
+        <div className={styles.previewRail} aria-hidden="true">
+          <span className={styles.previewLogo}><Send size={16} /></span>
+          <Inbox size={17} />
+          <span className={styles.previewSelected}><Send size={17} /></span>
+          <ClipboardList size={17} />
+          <CalendarClock size={17} />
+        </div>
+        <div className={styles.previewContent}>
+          <div className={styles.previewHeading}>
+            <div><p>Campaigns</p><h2>Outreach review</h2></div>
+            <span className={styles.previewHeadingIcon}><ClipboardList size={19} aria-hidden="true" /></span>
+          </div>
+          <ul className={styles.previewList}>
+            {sampleOutreach.map(({ initials, company, role, status, tone }) => (
+              <li className={styles.previewRow} key={company}>
+                <span className={`${styles.avatar} ${styles[tone]}`} aria-hidden="true">{initials}</span>
+                <div className={styles.previewCompany}><strong>{company}</strong><span>{role}</span></div>
+                <span className={`${styles.status} ${styles[tone]}`}>{status}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className={styles.followUpCard}>
+        <span className={styles.followUpIcon}><CalendarClock size={21} aria-hidden="true" /></span>
+        <div><strong>Next follow-up</strong><p>Forma Systems · Thursday, 10 AM</p></div>
+      </div>
+    </figure>
+  );
+}
 
 export default function Landing() {
-  return <div className="landing">
-    <header className="landing-nav"><Link href="/"><Brand /></Link><div><Link className="button ghost" href="/login">Sign in</Link><Link className="button default" href="/register">Get started <ArrowRight size={16} /></Link></div></header>
-    <main className="landing-inner">
-      <section className="landing-hero">
-        <p className="kicker"><span /> EMAIL &amp; OUTREACH WORKSPACE</p>
-        <h1>Make every email<br /><em>count.</em></h1>
-        <p>Manage your inbox, personalize recruiter outreach, and keep every job application moving from one workspace.</p>
-        <Link className="button default" href="/register">Create your workspace <ArrowRight size={17} /></Link>
-      </section>
-      <section className="landing-preview" aria-label="MailPilot capabilities">
-        <div className="preview-top"><span><i /><i /><i /></span><span>MailPilot workspace</span><ArrowDownRight size={17} /></div>
-        <div className="preview-body">
-          <div className="preview-title"><Send size={21} /><div><small>HR OUTREACH</small><h2>From first email to follow-up.</h2></div></div>
-          {[{ icon: Inbox, title: "Connect your inbox", detail: "Gmail and Microsoft Outlook" },
-            { icon: Users, title: "Personalize recruiter outreach", detail: "Review each recipient’s message" },
-            { icon: CalendarClock, title: "Keep track of applications", detail: "Replies, interviews, and follow-ups" }].map(({ icon: Icon, title, detail }) =>
-              <div className="preview-row" key={title}><span className="icon-box"><Icon size={18} /></span><div><strong>{title}</strong><small>{detail}</small></div><Check size={17} /></div>)}
+  return (
+    <div className={styles.page} id="top">
+      <header className={styles.header}>
+        <div className={`${styles.shell} ${styles.nav}`}>
+          <Link className={styles.brand} href="/" aria-label="MailPilot home"><Brand /></Link>
+          <nav className={styles.navigation} aria-label="Main navigation">
+            <a href="#features">Features</a>
+            <a href="#workflow">How it works</a>
+          </nav>
+          <div className={styles.navActions}>
+            <Link className={styles.signIn} href="/login">Sign in</Link>
+            <Link className={styles.button} href="/register">Get started <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          </div>
         </div>
-      </section>
-    </main>
-    <footer className="landing-foot"><Brand /><span>Your intelligent email command center.</span></footer>
-  </div>;
+      </header>
+
+      <main>
+        <section className={`${styles.shell} ${styles.hero}`} aria-labelledby="landing-title">
+          <div className={styles.heroCopy}>
+            <h1 id="landing-title">Run your job search <em>from one inbox.</em></h1>
+            <p>Review recruiter emails, manage replies, and plan your next follow-up from one workspace.</p>
+            <div className={styles.heroActions}>
+              <Link className={styles.button} href="/register">Create your workspace <ArrowRight size={19} aria-hidden="true" /></Link>
+              <a className={styles.textLink} href="#workflow">See how it works <ArrowDown size={17} aria-hidden="true" /></a>
+            </div>
+          </div>
+          <WorkspacePreview />
+        </section>
+
+        <section className={`${styles.shell} ${styles.features}`} id="features" aria-labelledby="features-title">
+          <h2 id="features-title">Your inbox, outreach, and applications</h2>
+          <ul className={styles.featureList}>
+            {features.map(({ icon: Icon, title, detail }) => (
+              <li className={styles.feature} key={title}>
+                <span className={styles.featureIcon}><Icon size={23} aria-hidden="true" /></span>
+                <h3>{title}</h3>
+                <p>{detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={`${styles.shell} ${styles.workflow}`} id="workflow" aria-labelledby="workflow-title">
+          <div className={styles.workflowIntro}>
+            <h2 id="workflow-title">From first email to <em>follow-up.</em></h2>
+            <Link className={`${styles.button} ${styles.lightButton}`} href="/register">Get started <ArrowRight size={19} aria-hidden="true" /></Link>
+          </div>
+          <ol className={styles.steps}>
+            {workflow.map(({ title, detail }) => (
+              <li className={styles.step} key={title}>
+                <span className={styles.stepIcon}><Check size={17} aria-hidden="true" /></span>
+                <div><h3>{title}</h3><p>{detail}</p></div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </main>
+
+      <footer className={styles.footer}>
+        <div className={`${styles.shell} ${styles.footerInner}`}>
+          <Link className={styles.brand} href="/" aria-label="MailPilot home"><Brand /></Link>
+          <a className={styles.textLink} href="#top">Back to top <ArrowUpRight size={16} aria-hidden="true" /></a>
+        </div>
+      </footer>
+    </div>
+  );
 }
