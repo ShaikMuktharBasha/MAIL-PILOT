@@ -28,6 +28,15 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
   await page.getByRole("link", { name: "MailPilot home" }).click();
   await page.getByRole("link", { name: "Create your workspace" }).click();
   await expect(page.getByRole("heading", { name: "Create your workspace", level: 1 })).toBeVisible();
+  for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 720], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => {
+      const { scrollHeight, scrollWidth } = document.documentElement;
+      return scrollHeight <= window.innerHeight && scrollWidth <= window.innerWidth;
+    })).toBeTruthy();
+    await expect(page.getByRole("link", { name: /Already have an account/ })).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.getByLabel("Full name").fill("Taylor Candidate");
   await page.getByLabel("Email address").fill("candidate@example.com");
   await page.getByLabel("Password", { exact: true }).fill("an-example-password");
