@@ -21,7 +21,7 @@ services:
         value: "true"
       - key: SECRET_KEY
         fromService:
-          name: mailpilot-free-3e14
+          name: mailpilot-service
           type: web
           envVarKey: SECRET_KEY
       - key: DATABASE_URL
