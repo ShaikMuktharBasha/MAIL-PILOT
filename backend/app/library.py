@@ -23,7 +23,7 @@ from .config import settings
 from .db import now
 from .providers import cipher
 from .http import DB, owned, page, serialize
-from .models import Application, Contact, Document, ImportRun, Message, Recipient, Suppression, Template
+from .models import Application, Contact, Document, DocumentContent, ImportRun, Message, Recipient, Suppression, Template
 
 router = APIRouter(prefix="/api")
 FIELDS = ("name", "email", "company", "role", "industry", "location", "website", "linkedin", "source", "notes", "tags")
@@ -321,8 +321,13 @@ def put_object(key, content, content_type):
             stream.write(content)
 
 
-def read_object(key):
+def read_object(db, key):
     config = settings()
+    if config.storage_in_database:
+        stored = db.get(DocumentContent, key)
+        if stored is None:
+            raise FileNotFoundError(key)
+        return stored.content
     if config.storage_bucket:
         body = s3().get_object(Bucket=config.storage_bucket, Key=key)["Body"]
         try:
@@ -369,13 +374,19 @@ async def upload_document(file: UploadFile, db: DB, user: CurrentUser,
         raise HTTPException(422, "Choose a valid PDF or DOCX document")
     version = owned(db, Document, user.id, previous_id).version + 1 if previous_id else 1
     key = f"{user.id}/{uuid4().hex}"
-    put_object(key, content, media_type)
     row = Document(user_id=user.id, name=name, key=key, media_type=media_type, size=len(content), category=category, version=version)
+    database_storage = settings().storage_in_database
+    if not database_storage:
+        put_object(key, content, media_type)
     db.add(row)
     try:
+        if database_storage:
+            db.flush()
+            db.add(DocumentContent(key=key, content=content))
         db.commit()
     except Exception:
-        delete_object(key)
+        if not database_storage:
+            delete_object(key)
         raise
     return serialize(row, "key")
 
@@ -383,14 +394,18 @@ async def upload_document(file: UploadFile, db: DB, user: CurrentUser,
 @router.get("/resumes/{document_id}/download")
 def download_document(document_id: str, db: DB, user: CurrentUser, preview: bool = False):
     row = owned(db, Document, user.id, document_id)
-    return document_response(row, preview=preview)
+    return document_response(db, row, preview=preview)
 
 
-def document_response(row, *, preview=False):
+def document_response(db, row, *, preview=False):
     if not row or row.archived:
         raise HTTPException(404, "Document not found")
     disposition = "inline" if preview and row.media_type == PDF else "attachment"
-    return Response(read_object(row.key), media_type=row.media_type,
+    try:
+        content = read_object(db, row.key)
+    except FileNotFoundError:
+        raise HTTPException(404, "Document not found") from None
+    return Response(content, media_type=row.media_type,
                     headers={"Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(row.name, safe='')}",
                              "Content-Security-Policy": "sandbox; default-src 'none'"})
 
@@ -422,7 +437,7 @@ def shared_document(token: str, db: DB):
             raise ValueError
     except (InvalidToken, KeyError, ValueError):
         raise HTTPException(404, "Document link not found") from None
-    return document_response(owned(db, Document, value["owner"], value["id"]))
+    return document_response(db, owned(db, Document, value["owner"], value["id"]))
 
 
 @router.put("/resumes/{document_id}")
@@ -452,7 +467,7 @@ def attachments(db, user_id, ids, *, allow_archived=False):
 
 
 def attachment_bytes(db, user_id, ids):
-    return [(row.name, row.media_type, read_object(row.key))
+    return [(row.name, row.media_type, read_object(db, row.key))
             for row in attachments(db, user_id, ids, allow_archived=True)]
 
 

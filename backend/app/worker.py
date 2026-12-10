@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from datetime import timedelta
 
 from celery import Celery
@@ -11,15 +13,37 @@ from .models import Account, Application, Campaign, Delivery, Followup, Message,
 from .providers import MailProvider, ProviderError, mime_message
 
 config = settings()
-celery = Celery("mailpilot", broker=config.redis_url)
+celery = Celery("mailpilot", broker="memory://" if config.embedded_jobs else config.redis_url)
 celery.conf.update(
     timezone="UTC", task_acks_late=True, task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1, task_ignore_result=True, broker_connection_retry_on_startup=True,
+    task_always_eager=config.embedded_jobs,
     beat_schedule={"dispatch-due-mail": {"task": "mailpilot.dispatch", "schedule": 5.0},
                    "clean-expired-sessions": {"task": "mailpilot.cleanup", "schedule": 3600.0},
                    "poll-connected-mailboxes": {"task": "mailpilot.poll_mailboxes", "schedule": 300.0},
                    "workflow-tick": {"task": "mailpilot.workflow_tick", "schedule": 30.0}},
 )
+
+
+async def run_embedded_scheduler(stop: asyncio.Event):
+    logger = logging.getLogger(__name__)
+    loop = asyncio.get_running_loop()
+    entries = celery.conf.beat_schedule
+    due = {name: loop.time() for name in entries}
+    while not stop.is_set():
+        for name, entry in entries.items():
+            if stop.is_set():
+                return
+            if loop.time() >= due[name]:
+                try:
+                    await asyncio.to_thread(celery.tasks[entry["task"]].apply, throw=True)
+                except Exception:
+                    logger.exception("Embedded task %s failed", name)
+                due[name] = loop.time() + entry["schedule"]
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=max(0, min(due.values()) - loop.time()))
+        except TimeoutError:
+            pass
 
 
 def finish(db, campaign):

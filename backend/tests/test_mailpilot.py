@@ -10,7 +10,7 @@ from app import accounts, mail, worker, workspace
 from app.config import settings
 from app.db import SessionLocal, now
 from app.main import app
-from app.models import Account, Application, Campaign, Delivery, Followup, Message, Recipient
+from app.models import Account, Application, Campaign, Delivery, Document, DocumentContent, Followup, Message, Recipient
 from app.providers import ProviderError, cipher
 from tests.conftest import register
 
@@ -62,13 +62,20 @@ def test_import_review_mapping_and_duplicates(client, kind):
     assert client.get("/api/contacts").json()[0]["company"] == "Acme"
 
 
-def test_private_documents(client):
+@pytest.mark.parametrize("database_storage", [False, True])
+def test_private_documents(client, monkeypatch, database_storage):
+    monkeypatch.setattr(settings(), "storage_in_database", database_storage)
     register(client)
     assert client.post("/api/resumes", files={"file": ("bad.pdf", b"not a PDF")}).status_code == 422
     content = b"%PDF-1.5\nTest payload"
     created = client.post("/api/resumes", files={"file": ("resume.pdf", content)})
     assert created.status_code == 201, created.text
     data = created.json()
+    if database_storage:
+        with SessionLocal() as db:
+            key = db.get(Document, data["id"]).key
+            assert db.get(DocumentContent, key).content == content
+            assert not (settings().storage_path / key).exists()
     route = f'/api/resumes/{data["id"]}/download'
     assert "key" not in data
     assert client.get(route).content == content

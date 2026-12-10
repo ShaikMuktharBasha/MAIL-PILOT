@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -5,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import accounts, analytics, auth, campaigns, library, mail, personalization, workspace
+from . import accounts, analytics, auth, campaigns, library, mail, personalization, worker, workspace
 from .config import settings
 from .db import SessionLocal
 
@@ -15,9 +16,19 @@ async def lifespan(app):
     config = settings()
     if config.production and (len(config.secret_key) < 32 or not config.frontend_url.startswith("https://")):
         raise RuntimeError("Production requires a strong SECRET_KEY and an HTTPS FRONTEND_URL")
-    if config.production and (not config.database_url.startswith("postgresql") or not config.storage_bucket):
-        raise RuntimeError("Production requires PostgreSQL and a private object storage bucket")
-    yield
+    if config.production and (not config.database_url.startswith("postgresql")
+                              or not (config.storage_bucket or config.storage_in_database)):
+        raise RuntimeError("Production requires PostgreSQL and private document storage")
+    if config.embedded_jobs:
+        stop = asyncio.Event()
+        scheduler = asyncio.create_task(worker.run_embedded_scheduler(stop))
+        try:
+            yield
+        finally:
+            stop.set()
+            await scheduler
+    else:
+        yield
 
 
 app = FastAPI(title="MailPilot", version="0.1.0", lifespan=lifespan)

@@ -1,0 +1,59 @@
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+from threading import Event
+from time import monotonic
+
+
+def main():
+    root = Path(__file__).resolve().parent
+    env = os.environ.copy()
+    if env.get("RENDER_EXTERNAL_URL"):
+        env.setdefault("FRONTEND_URL", env["RENDER_EXTERNAL_URL"])
+    env["HOSTNAME"] = "0.0.0.0"
+    stop = Event()
+
+    def shutdown(_signal, _frame):
+        stop.set()
+
+    signal.signal(signal.SIGINT, shutdown)
+    signal.signal(signal.SIGTERM, shutdown)
+
+    processes = []
+    try:
+        migration = subprocess.Popen([sys.executable, "-m", "alembic", "upgrade", "head"],
+                                     cwd=root / "backend", env=env)
+        processes.append(migration)
+        while migration.poll() is None:
+            if stop.wait(0.25):
+                return 0
+        if migration.returncode or stop.is_set():
+            return migration.returncode
+        processes.append(subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000",
+             "--no-access-log"], cwd=root / "backend", env=env,
+        ))
+        processes.append(subprocess.Popen(["node", "server.js"], cwd=root / "frontend", env=env))
+        while not stop.wait(0.25):
+            for process in processes[1:]:
+                status = process.poll()
+                if status is not None:
+                    return status or 1
+        return 0
+    finally:
+        running = [process for process in processes if process.poll() is None]
+        for process in running:
+            process.terminate()
+        deadline = monotonic() + 20
+        for process in running:
+            try:
+                process.wait(timeout=max(0, deadline - monotonic()))
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

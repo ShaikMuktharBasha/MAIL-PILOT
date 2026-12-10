@@ -47,6 +47,8 @@ On other systems, install Playwright Chromium with `npx playwright install chrom
 
 ## Deploy
 
-Use the Render Blueprint to deploy the frontend, private API, Celery worker, scheduler, PostgreSQL, and Redis-compatible queue. Render will ask for the connection settings for a private S3-compatible bucket. [Deploy to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FShaikMuktharBasha%2FMAIL-PILOT) · [Render deployment guide](docs/DEPLOYMENT.md#render)
+For a free preview, create a Render Blueprint using `render.free.yaml`. It deploys the app with simulated mail delivery and a free PostgreSQL database that expires after 30 days. [Free Render deployment guide](docs/DEPLOYMENT.md#render-free-preview)
+
+For paid hosting with a dedicated worker and private bucket, use the default Blueprint. [Deploy to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FShaikMuktharBasha%2FMAIL-PILOT) · [Paid Render deployment guide](docs/DEPLOYMENT.md#render)
 
 See [Deployment](docs/DEPLOYMENT.md) for OAuth, AI, production services, and environment variables. See [Development progress](DEVELOPMENT_PROGRESS.md) for verified functionality and remaining work.

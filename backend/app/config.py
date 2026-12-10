@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     backend_url: str = "http://127.0.0.1:8000"
     mail_sandbox: bool = True
+    embedded_jobs: bool = False
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = ""
@@ -27,6 +28,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
     storage_path: Path = Path("storage")
+    storage_in_database: bool = False
     storage_bucket: str = ""
     storage_access_key: str = ""
     storage_secret_key: str = ""

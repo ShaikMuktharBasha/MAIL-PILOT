@@ -1,5 +1,13 @@
 # Deployment
 
+## Render free preview
+
+In Render, create a Blueprint for `ShaikMuktharBasha/MAIL-PILOT` on `main` and choose `render.free.yaml` as the Blueprint path. The plan should contain one Free web service and one Free PostgreSQL database. The web service runs Next.js, the loopback-only FastAPI server, and scheduled jobs. PostgreSQL stores app data and private uploads. Render sets the public origin and database connection and generates the session secret.
+
+Wait for `/api/health` to return `{"status":"ok","sandbox":true}` on the Render URL. Create an email/password account, then queue a sandbox campaign to verify simulated delivery. For Google sign-in, set `GOOGLE_CLIENT_ID` on the web service and add the exact Render HTTPS origin in Google Cloud. [Google sign-in setup](#sign-in-with-google)
+
+The web service sleeps after 15 minutes without inbound traffic. Jobs resume when a request wakes the service. The database has 1 GB of space and expires after 30 days. Export data before expiry if you need to retain it. [Render free-tier limits](https://render.com/docs/free)
+
 ## Render
 
 The root `render.yaml` defines the public Next.js frontend, private FastAPI API, Celery worker, one scheduler, PostgreSQL, and private Render Key Value. The services use Singapore and paid compute plans. Review the resource list and charges in Render before applying the Blueprint. [Render pricing](https://render.com/pricing)
@@ -65,8 +73,10 @@ See [Microsoft Graph permissions](https://learn.microsoft.com/en-us/graph/permis
 | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI | Google OAuth credentials and optional full Gmail callback URL. |
 | MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, MICROSOFT_TENANT_ID | Microsoft OAuth credentials and tenant. |
 | STORAGE_PATH | Directory for private files when no bucket is configured. |
-| STORAGE_BUCKET, STORAGE_ENDPOINT, STORAGE_REGION | Private S3-compatible bucket and optional endpoint. Production requires a bucket. |
+| STORAGE_BUCKET, STORAGE_ENDPOINT, STORAGE_REGION | Private S3-compatible bucket and optional endpoint. |
 | STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY | Optional storage credentials. Prefer workload identity when available. |
+| STORAGE_IN_DATABASE | Store private document contents in PostgreSQL. Enabled by `render.free.yaml`. |
+| EMBEDDED_JOBS | Run the Celery schedule within the API process. Enabled by `render.free.yaml`. |
 | SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM | Password-recovery mail via an SMTP relay with STARTTLS. |
 
 Enable live sending only after configuring an isolated provider test mailbox and checking sender permissions and provider restrictions. Campaign logs distinguish sandbox simulation, provider acceptance, and uncertain outcomes. Review an uncertain send against the provider’s Sent folder before attempting a fresh send.
