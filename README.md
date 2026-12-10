@@ -47,6 +47,6 @@ On other systems, install Playwright Chromium with `npx playwright install chrom
 
 ## Deploy
 
-Import this repository into Vercel with `frontend` as its Root Directory. Set `BACKEND_URL` to the HTTPS address of the hosted API. The deployment guide covers the API, Celery worker, scheduler, databases, and Google sign-in configuration. [Vercel deployment guide](docs/DEPLOYMENT.md#vercel-frontend)
+Use the Render Blueprint to deploy the frontend, private API, Celery worker, scheduler, PostgreSQL, and Redis-compatible queue. Render will ask for the connection settings for a private S3-compatible bucket. [Deploy to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FShaikMuktharBasha%2FMAIL-PILOT) · [Render deployment guide](docs/DEPLOYMENT.md#render)
 
 See [Deployment](docs/DEPLOYMENT.md) for OAuth, AI, production services, and environment variables. See [Development progress](DEVELOPMENT_PROGRESS.md) for verified functionality and remaining work.

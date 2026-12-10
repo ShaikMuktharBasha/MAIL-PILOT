@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { backendOrigin } from "./lib/backend-url";
 
-const backend = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
+const backend = backendOrigin();
 
 if (process.env.VERCEL_ENV === "production") {
   let url: URL | undefined;

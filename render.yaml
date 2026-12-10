@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+
+services:
+  - name: mailpilot-web
+    type: web
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: BACKEND_HOSTPORT
+        fromService:
+          name: mailpilot-api
+          type: pserv
+          property: hostport
+
+  - name: mailpilot-api
+    type: pserv
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    preDeployCommand: alembic upgrade head
+    envVars:
+      - fromGroup: mailpilot-runtime
+      - key: PORT
+        value: "8000"
+      - key: FRONTEND_URL
+        fromService:
+          name: mailpilot-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mailpilot-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: mailpilot-redis
+          type: keyvalue
+          property: connectionString
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_REGION
+        sync: false
+      - key: STORAGE_ACCESS_KEY
+        sync: false
+      - key: STORAGE_SECRET_KEY
+        sync: false
+
+  - name: mailpilot-worker
+    type: worker
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A app.worker:celery worker --loglevel=INFO --concurrency=1
+    autoDeployTrigger: "off"
+    maxShutdownDelaySeconds: 90
+    envVars:
+      - fromGroup: mailpilot-runtime
+      - key: FRONTEND_URL
+        fromService:
+          name: mailpilot-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mailpilot-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: mailpilot-redis
+          type: keyvalue
+          property: connectionString
+      - key: STORAGE_BUCKET
+        fromService:
+          name: mailpilot-api
+          type: pserv
+          envVarKey: STORAGE_BUCKET
+      - key: STORAGE_ENDPOINT
+        fromService:
+          name: mailpilot-api
+          type: pserv
+          envVarKey: STORAGE_ENDPOINT
+      - key: STORAGE_REGION
+        fromService:
+          name: mailpilot-api
+          type: pserv
+          envVarKey: STORAGE_REGION
+      - key: STORAGE_ACCESS_KEY
+        fromService:
+          name: mailpilot-api
+          type: pserv
+          envVarKey: STORAGE_ACCESS_KEY
+      - key: STORAGE_SECRET_KEY
+        fromService:
+          name: mailpilot-api
+          type: pserv
+          envVarKey: STORAGE_SECRET_KEY
+
+  - name: mailpilot-scheduler
+    type: worker
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    numInstances: 1
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A app.worker:celery beat --loglevel=INFO --schedule=/tmp/mailpilot-beat
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mailpilot-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: mailpilot-redis
+          type: keyvalue
+          property: connectionString
+
+  - name: mailpilot-redis
+    type: keyvalue
+    region: singapore
+    plan: 256mb
+    ipAllowList: []
+    persistenceMode: journal-snapshot
+    maxmemoryPolicy: noeviction
+
+databases:
+  - name: mailpilot-db
+    databaseName: mailpilot
+    region: singapore
+    plan: 0.1c-256mb
+    ipAllowList: []
+
+envVarGroups:
+  - name: mailpilot-runtime
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MAIL_SANDBOX
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true

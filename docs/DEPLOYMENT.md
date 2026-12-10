@@ -1,5 +1,17 @@
 # Deployment
 
+## Render
+
+The root `render.yaml` defines the public Next.js frontend, private FastAPI API, Celery worker, one scheduler, PostgreSQL, and private Render Key Value. The services use Singapore and paid compute plans. Review the resource list and charges in Render before applying the Blueprint. [Render pricing](https://render.com/pricing)
+
+1. Create a private S3-compatible bucket and a credential scoped to that bucket. This bucket is shared by the API and worker for uploads and campaign attachments.
+2. Open [Deploy to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FShaikMuktharBasha%2FMAIL-PILOT), sign in, and review the Blueprint. Enter `STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY`, and `STORAGE_SECRET_KEY` in Render. For AWS S3, the endpoint can be `https://s3.<region>.amazonaws.com`. Keep these values in Render's environment settings.
+3. Wait for the web service to pass `/api/health`. The API runs Alembic before starting. The frontend uses Render's private service address for the API, and the API uses the frontend's generated HTTPS origin for browser requests and sign-in.
+4. Set `GOOGLE_CLIENT_ID` on the API and add the deployed frontend origin to the Google OAuth client's **Authorized JavaScript origins**. If you later configure mailbox or AI integrations, set their credentials on both the API and worker so they can execute background tasks. Set `FRONTEND_URL` on both services to the actual public origin if you switch to a custom domain.
+5. Register a test user and queue an approved sandbox campaign. Verify that the worker records a simulated delivery before enabling live mail. Update `MAIL_SANDBOX` in the shared environment group when you are ready for live delivery.
+
+Automatic application deployments are off in the Blueprint. Deploy a new commit from the Render dashboard after its GitHub checks pass. The Blueprint defines exactly one Celery scheduler. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+
 ## Vercel frontend
 
 1. Import `ShaikMuktharBasha/MAIL-PILOT` into Vercel. Use `main` as the production branch, `frontend` as the Root Directory, and Next.js as the framework. Reserve the production hostname before configuring the API. [Vercel monorepo setup](https://vercel.com/docs/monorepos)

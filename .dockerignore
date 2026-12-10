@@ -1,4 +1,6 @@
 .env
+**/.env
+**/.env.*
 .git
 .venv
 **/node_modules
