@@ -38,7 +38,7 @@
   align-items: center;
   gap: clamp(32px, 7vw, 100px);
   max-width: 1070px;
-  padding-block: clamp(14px, 3dvh, 34px);
+  padding-block: clamp(14px, 2dvh, 28px);
 }
 
 .card {
@@ -103,7 +103,7 @@
   .panel { display: none; }
 }
 
-@media (max-width: 455px), (max-height: 720px) {
+@media (max-width: 455px), (max-height: 800px) {
   .layout { padding-block: 12px; }
   .card { padding: clamp(16px, 4.5vw, 24px); gap: 12px; }
   .card form { margin-top: 0; gap: 9px; }
