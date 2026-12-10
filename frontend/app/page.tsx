@@ -131,7 +131,10 @@ export default function Landing() {
       <footer className={styles.footer}>
         <div className={`${styles.shell} ${styles.footerInner}`}>
           <Link className={styles.brand} href="/" aria-label="MailPilot home"><Brand /></Link>
-          <a className={styles.textLink} href="#top">Back to top <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <div className={styles.footerLinks}>
+            <Link className={styles.textLink} href="/privacy">Privacy policy</Link>
+            <a className={styles.textLink} href="#top">Back to top <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </div>
         </div>
       </footer>
     </div>
