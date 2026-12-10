@@ -1,0 +1,241 @@
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+from sqlalchemy import select
+
+from app import accounts, mail, worker, workspace
+from app.config import settings
+from app.db import SessionLocal, now
+from app.main import app
+from app.models import Account, Application, Campaign, Delivery, Followup, Message, Recipient
+from app.providers import ProviderError, cipher
+from tests.conftest import register
+
+
+def test_auth_and_tenant_isolation(client):
+    assert client.get("/api/users/me").status_code == 401
+    register(client)
+    response = client.post("/api/contacts", json={"email": "hr@example.com", "name": "Recruiter"})
+    assert response.status_code == 201, response.text
+    contact = response.json()
+    with TestClient(app) as other:
+        register(other, "Other User", "other@example.com")
+        assert other.get("/api/contacts/" + contact["id"]).status_code == 404
+        assert other.post("/api/campaigns", json={"name": "Campaign", "subject": "Subject", "body": "Body",
+                          "contact_ids": [contact["id"]]}).status_code == 404
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/users/me").status_code == 401
+    assert client.post("/api/auth/login", json={"email": "candidate@example.com", "password": "incorrect"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "candidate@example.com", "password": "an-example-password"}).status_code == 200
+    assert client.post("/api/contacts", json={"email": "blocked@example.com"}, headers={"Origin": "https://unrelated.example"}).status_code == 403
+
+
+@pytest.mark.parametrize("kind", ["csv", "xlsx"])
+def test_import_review_mapping_and_duplicates(client, kind):
+    register(client)
+    rows = [("Work address", "Employer"), ("hr@example.com", "Acme"), ("bad", "Invalid"), ("HR@example.com", "Dup")]
+    if kind == "csv":
+        content = "\n".join(",".join(row) for row in rows).encode()
+    else:
+        workbook = Workbook()
+        for row in rows:
+            workbook.active.append(row)
+        buffer = BytesIO()
+        workbook.save(buffer)
+        content = buffer.getvalue()
+    files = {"file": ("recruiters." + kind, content)}
+    inspected = client.post("/api/imports/inspect", files=files)
+    assert inspected.json()["columns"] == ["Work address", "Employer"]
+    mapping = '{"email": 0, "company": 1}'
+    invalid = client.post("/api/imports", files=files, data={"mapping": '{"email": 99}'})
+    assert invalid.status_code == 422
+    review = client.post("/api/imports", files=files, data={"mapping": mapping}).json()
+    assert (review["total"], review["valid"], review["imported"]) == (3, 1, 0)
+    assert client.get("/api/contacts").json() == []
+    result = client.post("/api/imports", files=files, data={"mapping": mapping, "confirm": True}).json()
+    assert result["imported"] == 1
+    assert {item["reason"] for item in result["rejected"]} == {"Duplicate", "Invalid address or field value"}
+    assert "Duplicate" in client.get(f'/api/imports/{result["id"]}/rejected.csv').text
+    assert client.get("/api/contacts").json()[0]["company"] == "Acme"
+
+
+def test_private_documents(client):
+    register(client)
+    assert client.post("/api/resumes", files={"file": ("bad.pdf", b"not a PDF")}).status_code == 422
+    content = b"%PDF-1.5\nTest payload"
+    created = client.post("/api/resumes", files={"file": ("resume.pdf", content)})
+    assert created.status_code == 201, created.text
+    data = created.json()
+    route = f'/api/resumes/{data["id"]}/download'
+    assert "key" not in data
+    assert client.get(route).content == content
+    assert client.post(f'/api/resumes/{data["id"]}/share', json={"confirm": False}).status_code == 422
+    link = client.post(f'/api/resumes/{data["id"]}/share', json={"confirm": True}).json()["url"].replace("http://localhost:3000", "")
+    with TestClient(app) as guest:
+        assert guest.get(link).content == content
+        assert guest.get(link + "invalid").status_code == 404
+    with TestClient(app) as other:
+        register(other, "Other User", "other@example.com")
+        assert other.get(route).status_code == 404
+    assert client.delete(f'/api/resumes/{data["id"]}').status_code == 204
+    assert client.get(route).status_code == 404
+    assert client.get(link).status_code == 404
+
+
+def create_reviewed_campaign(client, *, mode="sandbox", account_id=None):
+    contact = client.post("/api/contacts", json={"email": "hr@example.com", "name": "Nora", "company": "Acme"}).json()
+    file = client.post("/api/resumes", files={"file": ("resume.pdf", b"%PDF-1.5\nResume")}).json()
+    response = client.post("/api/campaigns", json={"name": "Internship outreach", "role": "Java Intern",
+                           "subject": "{{JOB_ROLE}} at {{COMPANY_NAME}}", "body": "Hello {{HR_NAME}},\n{{CANDIDATE_NAME}}",
+                           "mode": mode, "account_id": account_id, "contact_ids": [contact["id"]],
+                           "emails": ["hr@example.com", "invalid"], "attachment_ids": [file["id"]]})
+    assert response.status_code == 201, response.text
+    campaign = response.json()
+    recipient = campaign["recipients"][0]
+    assert campaign["recipient_count"] == 1 and len(campaign["excluded"]) == 2
+    assert recipient["subject"] == "Java Intern at Acme" and recipient["body"] == "Hello Nora,\nTaylor Candidate"
+    link = f'/api/campaigns/{campaign["id"]}'
+    assert client.post(link + "/send", json={"confirm": True, "recipient_count": 1}).status_code == 409
+    approval = client.patch(link + "/preview/" + recipient["id"], json={
+        "subject": recipient["subject"], "body": recipient["body"], "reviewed": True})
+    assert approval.status_code == 200, approval.text
+    assert client.post(link + "/send", json={"confirm": False, "recipient_count": 1}).status_code == 422
+    accepted = client.post(link + "/send", json={"confirm": True, "recipient_count": 1})
+    assert accepted.status_code == 200, accepted.text
+    return campaign["id"], link
+
+
+def test_campaign_review_sandbox_and_execution_controls(client, monkeypatch):
+    def deny(*args, **kwargs):
+        pytest.fail("Sandbox attempted to call the mail provider")
+    monkeypatch.setattr(worker, "MailProvider", deny)
+    register(client)
+    campaign_id, link = create_reviewed_campaign(client)
+    assert client.post(link + "/pause").json()["status"] == "paused"
+    worker.send_campaign_recipient.run(campaign_id)
+    assert client.get(link + "/logs").json() == []
+    assert client.post(link + "/resume").json()["status"] == "queued"
+    worker.send_campaign_recipient.run(campaign_id)
+    worker.send_campaign_recipient.run(campaign_id)
+    assert client.get(link).json()["status"] == "completed"
+    logs = client.get(link + "/logs").json()
+    assert len(logs) == 1 and logs[0]["outcome"] == "simulated"
+    assert client.get("/api/analytics/report").json()["provider_accepted"] == 0
+    assert client.get("/api/applications").json() == []
+    second = client.post("/api/campaigns", json={"name": "Cancel me", "subject": "Hi", "body": "Body",
+                         "emails": ["second@example.com"]}).json()
+    cancelled = client.post("/api/campaigns/" + second["id"] + "/cancel").json()
+    assert cancelled["status"] == "cancelled" and cancelled["counts"]["cancelled"] == 1
+
+
+def test_live_adapter_retry_and_reply_linkage(client, monkeypatch):
+    user = register(client)
+    with SessionLocal.begin() as db:
+        account = Account(user_id=user["id"], provider="gmail", email="candidate@example.com", credentials="")
+        db.add(account)
+        db.flush()
+        account_id = account.id
+    monkeypatch.setattr(settings(), "mail_sandbox", False)
+    campaign_id, link = create_reviewed_campaign(client, mode="live", account_id=account_id)
+
+    class FakeProvider:
+        attempts = 0
+
+        def __init__(self, db, account):
+            pass
+
+        def send(self, message):
+            type(self).attempts += 1
+            assert message["To"] == "hr@example.com"
+            assert message["Cc"] is None and message["Bcc"] is None
+            assert len(list(message.iter_attachments())) == 1
+            if self.attempts == 1:
+                raise ProviderError(429, retry_after=90)
+            return "fake-sent-id", "fake-thread-id"
+
+        def recent(self):
+            yield {"provider_id": "unrelated", "thread_id": "fake-thread-id", "sender": "other@example.com",
+                   "created_at": now() + timedelta(seconds=3), "subject": "Unrelated", "folder": "inbox"}
+            yield {"provider_id": "fake-reply-id", "thread_id": "fake-thread-id", "sender": "hr@example.com",
+                   "created_at": now() + timedelta(seconds=3), "subject": "Re: Java Intern", "folder": "inbox"}
+
+    monkeypatch.setattr(worker, "MailProvider", FakeProvider)
+    monkeypatch.setattr(mail, "MailProvider", FakeProvider)
+    worker.send_campaign_recipient.run(campaign_id)
+    with SessionLocal.begin() as db:
+        recipient = db.scalar(select(Recipient).where(Recipient.campaign_id == campaign_id))
+        assert recipient.status == "retry" and recipient.retry_at > now() + timedelta(seconds=75)
+        assert db.scalar(select(Delivery.outcome)) == "retry"
+        recipient.retry_at = now() - timedelta(seconds=1)
+        db.get(Campaign, campaign_id).next_send_at = now() - timedelta(seconds=1)
+    worker.send_campaign_recipient.run(campaign_id)
+    worker.send_campaign_recipient.run(campaign_id)
+    assert FakeProvider.attempts == 2
+    assert client.get(link).json()["counts"] == {"provider_accepted": 1}
+    followup = client.get("/api/followups").json()[0]
+    approved = client.post("/api/followups/" + followup["id"] + "/approve", json={"confirm": True, "mode": "live"})
+    assert approved.status_code == 200, approved.text
+    assert client.get("/api/applications").json()[0]["status"] == "Email Sent"
+    synced = client.post(f"/api/accounts/{account_id}/sync").json()
+    assert synced == {"imported": 2, "replies": 1}
+    tracking = client.get("/api/applications").json()[0]
+    assert tracking["status"] == "HR Responded"
+    reply = next(row for row in client.get("/api/messages").json() if row["sender"] == "hr@example.com")
+    assert client.get("/api/messages/" + reply["id"]).json()["related_application"]["id"] == tracking["id"]
+    assert all(row["status"] == "cancelled" for row in client.get("/api/followups").json())
+    assert client.get(link).json()["counts"] == {"replied": 1}
+    assert client.post(f"/api/accounts/{account_id}/sync").json() == {"imported": 0, "replies": 0}
+
+
+def test_oauth_state_and_credential_encryption(client, monkeypatch):
+    register(client)
+    config = settings()
+    monkeypatch.setattr(config, "google_client_id", "test-client")
+    monkeypatch.setattr(config, "google_client_secret", "test-secret")
+    begin = client.get("/api/accounts/oauth/gmail", follow_redirects=False)
+    assert begin.status_code == 307
+    assert "code_challenge=" in begin.headers["location"]
+    from urllib.parse import parse_qs, urlparse
+    state = parse_qs(urlparse(begin.headers["location"]).query)["state"][0]
+    assert client.get("/api/accounts/oauth/gmail/callback?code=code&state=invalid").status_code == 400
+    monkeypatch.setattr(accounts, "token_exchange", lambda *args, **kwargs: {"access_token": "private-access", "refresh_token": "private-refresh"})
+    monkeypatch.setattr(accounts, "account_identity", lambda *args: {"email": "mailbox@example.com", "email_verified": True})
+    result = client.get("/api/accounts/oauth/gmail/callback", params={"state": state, "code": "code"}, follow_redirects=False)
+    assert result.status_code == 303
+    assert "private-access" not in client.get("/api/accounts").text
+    with SessionLocal() as db:
+        stored = db.scalar(select(Account.credentials))
+        assert "private-access" not in stored and b"private-access" in cipher().decrypt(stored.encode())
+
+
+def test_ai_context_and_workflow(client, monkeypatch):
+    register(client)
+    captured = []
+    monkeypatch.setattr(workspace, "ai_text", lambda provider, prompt: captured.append((provider, prompt)) or "Draft output")
+    response = client.post("/api/ai", json={"operation": "generate", "prompt": "Write an introduction"})
+    assert response.json()["output"] == "Draft output"
+    assert captured[0][0] == "gemini" and "Taylor Candidate" in captured[0][1][1]["content"]
+    assert client.get("/api/ai").json()[0]["operation"] == "generate"
+    workflow = client.post("/api/workflows", json={"name": "Draft", "active": True, "nodes": [
+        {"type": "trigger", "value": "manual"}, {"type": "draft", "value": "Edit before sending"},
+        {"type": "approval", "value": ""}, {"type": "end", "value": ""}]}).json()
+    response = client.post(f'/api/workflows/{workflow["id"]}/run', json={})
+    assert response.json()["status"] == "awaiting_review"
+    assert client.get("/api/messages?folder=draft").json()[0]["subject"] == "Draft"
+    assert client.get("/api/notifications").json()[0]["title"] == "Review workflow output"
+
+
+def test_schedule_simulated_mail(client):
+    register(client)
+    values = {"action": "schedule", "mode": "sandbox", "confirm": True, "recipients": ["hr@example.com"],
+              "subject": "Hello", "body": "Message", "scheduled_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}
+    result = client.post("/api/messages", json=values)
+    assert result.status_code == 201, result.text
+    message_id = result.json()["id"]
+    with SessionLocal.begin() as db:
+        db.get(Message, message_id).scheduled_at = now() - timedelta(seconds=1)
+    worker.single_task.run(message_id)
+    assert client.get("/api/messages/" + message_id).json()["folder"] == "simulated"

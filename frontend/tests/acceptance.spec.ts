@@ -1,0 +1,78 @@
+import { expect, test } from "@playwright/test";
+
+test("registers, imports recruiters, uploads a resume, and queues a reviewed sandbox campaign", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Make every email count." })).toBeVisible();
+  await page.getByRole("link", { name: "Create your workspace" }).click();
+  await page.getByLabel("Full name").fill("Taylor Candidate");
+  await page.getByLabel("Email address").fill("candidate@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("an-example-password");
+  await page.getByRole("button", { name: "Create your workspace" }).click();
+  await expect(page).toHaveURL(/workspace\/onboarding/);
+
+  await page.getByRole("link", { name: "Resume Library" }).click();
+  await page.getByLabel("Private PDF or DOCX").setInputFiles({
+    name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.5\nBrowser test fixture"),
+  });
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await expect(page.getByText("Document uploaded.")).toBeVisible();
+
+  await page.getByRole("link", { name: "HR Contacts" }).click();
+  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByLabel("Spreadsheet").setInputFiles({
+    name: "recruiters.csv", mimeType: "text/csv",
+    buffer: Buffer.from("name,email,company\nNora,hr@example.com,Acme\nDuplicate,HR@example.com,Acme\nInvalid,not-an-email,Acme"),
+  });
+  await page.getByRole("button", { name: "Read spreadsheet" }).click();
+  await page.getByRole("button", { name: "Validate rows" }).click();
+  await expect(page.getByText("1 valid · 2 rejected · 0 saved")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm import of 1 contacts" }).click();
+  await expect(page.getByText("1 valid · 2 rejected · 1 saved")).toBeVisible();
+
+  await page.getByRole("link", { name: "Create Campaign" }).click();
+  await page.getByLabel("Campaign name").fill("Java internship outreach");
+  await page.getByLabel("Target role").fill("Java Intern");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel(/Nora · Acme/).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("resume.pdf · v1").check();
+  await page.getByRole("button", { name: "Generate individual previews" }).click();
+  await expect(page.getByRole("heading", { name: "Individual preview" })).toBeVisible();
+  await expect(page.getByLabel("Subject")).toHaveValue("Application for Java Intern at Acme");
+  await expect(page.getByRole("button", { name: "Confirm simulation" })).toBeDisabled();
+  await page.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(page.getByText("1 of 1 included recipients reviewed")).toBeVisible();
+  await page.getByLabel("I approve these 1 individual messages for simulation.").check();
+  await page.getByRole("button", { name: "Confirm simulation" }).click();
+  await expect(page.getByText("queued", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Java internship outreach" })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toBeVisible();
+  await page.getByRole("link", { name: "Campaigns", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Campaigns" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  for (const [path, title] of [
+    ["inbox", "Inbox"], ["compose", "Compose"], ["sent", "Sent"], ["drafts", "Drafts"], ["scheduled", "Scheduled"],
+    ["assistant", "AI Assistant"], ["outreach", "Outreach Dashboard"], ["templates", "Email Templates"],
+    ["applications", "Application Tracker"], ["followups", "Follow-up Manager"], ["workflows", "Workflow Builder"],
+    ["rules", "Automation Rules"], ["history", "Execution History"], ["analytics/email", "Email Analytics"],
+    ["analytics/campaigns", "Campaign Analytics"], ["analytics/productivity", "Productivity Reports"],
+    ["settings/accounts", "Connected Accounts"], ["settings/ai", "AI Configuration"],
+    ["settings/sending", "Sending Preferences"], ["settings/profile", "Profile Settings"], ["settings/security", "Security"],
+    ["notifications", "Notifications"],
+  ]) {
+    await page.goto("/workspace/" + path);
+    await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
+    await expect(page.getByText("Loading workspace data…")).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: "The request could not be completed." })).toHaveCount(0);
+  }
+});

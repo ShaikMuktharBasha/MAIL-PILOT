@@ -1,0 +1,47 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[2] / ".env", extra="ignore"
+    )
+    app_env: str = "development"
+    database_url: str = "postgresql+psycopg://mailpilot:mailpilot@localhost:5432/mailpilot"
+    redis_url: str = "redis://localhost:6379/0"
+    secret_key: str = ""
+    frontend_url: str = "http://localhost:3000"
+    backend_url: str = "http://127.0.0.1:8000"
+    mail_sandbox: bool = True
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant_id: str = "common"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4.1-mini"
+    storage_path: Path = Path("storage")
+    storage_bucket: str = ""
+    storage_access_key: str = ""
+    storage_secret_key: str = ""
+    storage_endpoint: str | None = None
+    storage_region: str = "us-east-1"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+
+    @property
+    def production(self) -> bool:
+        return self.app_env == "production"
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()

@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+storage/
+node_modules/
+.next/
+*.tsbuildinfo
+test-results/
+playwright-report/
+celerybeat-schedule*
