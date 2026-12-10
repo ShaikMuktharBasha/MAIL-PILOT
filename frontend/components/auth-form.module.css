@@ -104,6 +104,7 @@
 }
 
 @media (max-width: 455px), (max-height: 720px) {
+  .layout { padding-block: 12px; }
   .card { padding: clamp(16px, 4.5vw, 24px); gap: 12px; }
   .card form { margin-top: 0; gap: 9px; }
   .intro h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); }
