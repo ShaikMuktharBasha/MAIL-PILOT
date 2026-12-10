@@ -4,12 +4,25 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
   test.setTimeout(90_000);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Run your job search from one inbox.", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Reset your password", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "MailPilot home" }).click();
   await page.getByRole("link", { name: "Create your workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Create your workspace", level: 1 })).toBeVisible();
   await page.getByLabel("Full name").fill("Taylor Candidate");
   await page.getByLabel("Email address").fill("candidate@example.com");
   await page.getByLabel("Password", { exact: true }).fill("an-example-password");
   await page.getByRole("button", { name: "Create your workspace" }).click();
   await expect(page).toHaveURL(/workspace\/onboarding/);
+  await page.getByRole("button", { name: "Toggle color theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Toggle color theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
   await page.getByRole("link", { name: "Resume Library" }).click();
   await page.getByLabel("Private PDF or DOCX").setInputFiles({

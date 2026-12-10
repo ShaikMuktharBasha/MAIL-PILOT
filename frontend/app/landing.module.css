@@ -1,10 +1,4 @@
 .page {
-  --paper: #f8f8f1;
-  --ink: #142923;
-  --secondary: #4b6258;
-  --rule: #d6dfd4;
-  --forest: #142f29;
-  --mint: #d5f7a6;
   min-height: 100vh;
   background: var(--paper);
   color: var(--ink);
@@ -123,7 +117,7 @@
 .heroCopy h1 em,
 .workflowIntro h2 em {
   display: block;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--serif);
   font-weight: 400;
   letter-spacing: -0.06em;
 }
