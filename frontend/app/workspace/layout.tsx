@@ -7,7 +7,7 @@ import type { User } from "@/lib/api";
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   const token = (await cookies()).get("mailpilot_session")?.value;
   if (!token || !/^[\w-]{30,150}$/.test(token)) redirect("/login");
-  const base = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+  const base = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
   const response = await fetch(base + "/api/users/me", {
     headers: { Cookie: "mailpilot_session=" + token }, cache: "no-store",
   }).catch(() => null);

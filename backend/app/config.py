@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +37,14 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def select_postgres_driver(cls, url: str) -> str:
+        scheme, separator, address = url.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return "postgresql+psycopg://" + address
+        return url
 
     @property
     def production(self) -> bool:

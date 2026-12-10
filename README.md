@@ -45,4 +45,8 @@ npm.cmd run test:e2e
 
 On other systems, install Playwright Chromium with `npx playwright install chromium` and run `npm run test:e2e` with the backend dependencies installed.
 
+## Deploy
+
+Import this repository into Vercel with `frontend` as its Root Directory. Set `BACKEND_URL` to the HTTPS address of the hosted API. The deployment guide covers the API, Celery worker, scheduler, databases, and Google sign-in configuration. [Vercel deployment guide](docs/DEPLOYMENT.md#vercel-frontend)
+
 See [Deployment](docs/DEPLOYMENT.md) for OAuth, AI, production services, and environment variables. See [Development progress](DEVELOPMENT_PROGRESS.md) for verified functionality and remaining work.

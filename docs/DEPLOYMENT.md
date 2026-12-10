@@ -1,5 +1,16 @@
 # Deployment
 
+## Vercel frontend
+
+1. Import `ShaikMuktharBasha/MAIL-PILOT` into Vercel. Use `main` as the production branch, `frontend` as the Root Directory, and Next.js as the framework. Reserve the production hostname before configuring the API. [Vercel monorepo setup](https://vercel.com/docs/monorepos)
+2. Deploy the API, one Celery worker, and one Celery scheduler from the repository root using `backend/Dockerfile` on a container host. Provision PostgreSQL, a Redis endpoint that supports the Redis protocol, and a private S3-compatible bucket. The API needs an HTTPS hostname that Vercel can reach. Keep the workers and datastores private where supported.
+3. Set `APP_ENV=production`, `FRONTEND_URL` to the Vercel production origin, and `MAIL_SANDBOX=true` for the initial smoke test. Use one generated `SECRET_KEY` across the API and workers. Configure storage, PostgreSQL, and Redis using the environment variables below. Hosted PostgreSQL URLs starting with `postgresql://` or `postgres://` use the app's installed Psycopg driver.
+4. Run `alembic upgrade head` once against the production database before starting the first API or workers. The API's default container command listens on port `8000`. Set the worker startup command to `celery -A app.worker:celery worker --loglevel=INFO --concurrency=2` and the scheduler startup command to `celery -A app.worker:celery beat --loglevel=INFO --schedule=/tmp/mailpilot-beat`.
+5. Set `BACKEND_URL` in the Vercel project to the API's HTTPS origin, with no path, then deploy. The Next.js rewrite serves the API under `/api` on the frontend domain so browser sessions use that same domain. Preview authentication requires a test backend configured for that preview's origin. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites)
+6. Verify `/api/health` on the Vercel domain, register a test user, and queue a sandbox campaign. Confirm the worker records a simulated delivery. Add the Vercel production origin to the OAuth client's **Authorized JavaScript origins** before trying Google sign-in.
+
+Railway can host the API, worker, scheduler, and backing services. Set `RAILWAY_DOCKERFILE_PATH=backend/Dockerfile` for each of the three application services, keep the repository root as the build context, and set the API's health check to `/api/health` and port to `8000`. Use the API's pre-deploy command for migrations, then start the worker and scheduler. [Railway Dockerfiles](https://docs.railway.com/builds/dockerfiles) · [Railway pre-deploy commands](https://docs.railway.com/deployments/pre-deploy-command)
+
 ## Services
 
 Use PostgreSQL, Redis, one or more Celery workers, one scheduler, a migration job, the FastAPI service, and the Next.js web application. The provided Compose file is a local development stack.
