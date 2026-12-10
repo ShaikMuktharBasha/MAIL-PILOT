@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, Check, ClipboardList, Inbox, Send } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, ChartNoAxesCombined, Check, ClipboardList, FileText, Inbox, Send, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { ProductTour } from "./product-tour";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
@@ -18,7 +19,10 @@ const sampleOutreach = [
 const features = [
   { icon: Inbox, title: "Manage your inbox", detail: "Read replies, compose messages, and keep recruiter conversations together." },
   { icon: Send, title: "Review recruiter outreach", detail: "Personalize drafts for each recipient and review every message before scheduling." },
-  { icon: ClipboardList, title: "Track applications", detail: "Record application updates, see who replied, and set a date for your next follow-up." },
+  { icon: Users, title: "Organize recruiter contacts", detail: "Import a spreadsheet, check for duplicate addresses, and keep contacts organized by company and role." },
+  { icon: FileText, title: "Reuse templates and résumés", detail: "Start drafts from saved templates and choose a versioned résumé from your private library." },
+  { icon: CalendarClock, title: "Track applications and follow-ups", detail: "Record interviews and replies, plan your next message, and approve follow-ups when they’re ready." },
+  { icon: ChartNoAxesCombined, title: "Review campaign results", detail: "See what was sent, which messages received replies, and which deliveries need attention." },
 ];
 
 const workflow = [
@@ -87,14 +91,16 @@ export default function Landing() {
             <p>Review recruiter emails, manage replies, and plan your next follow-up from one workspace.</p>
             <div className={styles.heroActions}>
               <Link className={styles.button} href="/register">Create your workspace <ArrowRight size={19} aria-hidden="true" /></Link>
-              <a className={styles.textLink} href="#workflow">See how it works <ArrowDown size={17} aria-hidden="true" /></a>
+              <a className={styles.textLink} href="#product-tour">Take the product tour <ArrowDown size={17} aria-hidden="true" /></a>
             </div>
           </div>
           <WorkspacePreview />
         </section>
 
+        <ProductTour className={styles.shell} />
+
         <section className={`${styles.shell} ${styles.features}`} id="features" aria-labelledby="features-title">
-          <h2 id="features-title">Your inbox, outreach, and applications</h2>
+          <h2 id="features-title">Tools for every stage of outreach</h2>
           <ul className={styles.featureList}>
             {features.map(({ icon: Icon, title, detail }) => (
               <li className={styles.feature} key={title}>
