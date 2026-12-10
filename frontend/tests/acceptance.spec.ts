@@ -4,6 +4,20 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
   test.setTimeout(90_000);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Run your job search from one inbox.", level: 1 })).toBeVisible();
+  const preview = page.getByRole("figure", { name: "Example workspace" });
+  const followUp = preview.getByText("Next follow-up", { exact: true });
+  for (const width of [320, 390, 768, 960, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 960 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    const outreach = await preview.getByRole("list").boundingBox();
+    const reminder = await followUp.boundingBox();
+    expect(outreach).not.toBeNull();
+    expect(reminder).not.toBeNull();
+    expect(reminder!.y).toBeGreaterThanOrEqual(outreach!.y + outreach!.height);
+  }
+  const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
+  expect(navigation).not.toBeNull();
+  expect(navigation!.x + navigation!.width / 2).toBeCloseTo(720, 0);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 800 });
