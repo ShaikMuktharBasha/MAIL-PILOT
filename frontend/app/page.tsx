@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, ChartNoAxesCombined, Check, ClipboardList, FileText, Inbox, Send, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, ChartNoAxesCombined, Check, ChevronDown, ClipboardList, FileText, Inbox, Paperclip, Send, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ProductTour } from "./product-tour";
 import styles from "./landing.module.css";
@@ -18,8 +18,6 @@ const sampleOutreach = [
 ] as const;
 
 const features = [
-  { icon: Inbox, title: "Manage your inbox", detail: "Read replies, compose messages, and keep recruiter conversations together." },
-  { icon: Send, title: "Review recruiter outreach", detail: "Personalize drafts for each recipient and review every message before scheduling." },
   { icon: Users, title: "Organize recruiter contacts", detail: "Import a spreadsheet, check for duplicate addresses, and keep contacts organized by company and role." },
   { icon: FileText, title: "Reuse templates and résumés", detail: "Start drafts from saved templates and choose a versioned résumé from your private library." },
   { icon: CalendarClock, title: "Track applications and follow-ups", detail: "Record interviews and replies, plan your next message, and approve follow-ups when they’re ready." },
@@ -32,11 +30,21 @@ const workflow = [
   { title: "Follow up on replies", detail: "Track the conversation alongside the application and set a reminder when you need one." },
 ];
 
+const questions = [
+  { question: "Can I review a campaign before it sends?", answer: "Yes. You can review and edit each recipient’s subject and message before approving the campaign." },
+  { question: "Can I use different résumés for different roles?", answer: "Upload each version to your private résumé library, then select the relevant file when you prepare an outreach campaign." },
+  { question: "Where do I see replies and upcoming follow-ups?", answer: "Open the inbox to read replies from your connected mailbox. Use the application tracker and follow-up manager to track replies, interviews, and reminders." },
+];
+
 function WorkspacePreview() {
   return (
     <figure className={styles.preview} aria-labelledby="workspace-preview">
       <figcaption id="workspace-preview" className={styles.previewCaption}>Example workspace</figcaption>
       <div className={styles.previewWindow}>
+        <div className={styles.windowBar} aria-hidden="true">
+          <span className={styles.windowDots}><i /><i /><i /></span>
+          <span>MailPilot workspace</span>
+        </div>
         <div className={styles.previewRail} aria-hidden="true">
           <span className={styles.previewLogo}><Send size={16} /></span>
           <Inbox size={17} />
@@ -86,23 +94,60 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className={`${styles.shell} ${styles.hero}`} aria-labelledby="landing-title">
-          <div className={styles.heroCopy}>
-            <h1 id="landing-title">Run your job search <em>from one inbox.</em></h1>
-            <p>Review recruiter emails, manage replies, and plan your next follow-up from one workspace.</p>
-            <div className={styles.heroActions}>
-              <Link className={styles.button} href="/register">Create your workspace <ArrowRight size={19} aria-hidden="true" /></Link>
-              <a className={styles.textLink} href="#product-tour">Take the product tour <ArrowDown size={17} aria-hidden="true" /></a>
+        <section className={styles.heroBand} aria-labelledby="landing-title">
+          <div className={`${styles.shell} ${styles.hero}`}>
+            <div className={styles.heroCopy}>
+              <h1 id="landing-title">Run your job search <em>from one inbox.</em></h1>
+              <p>Review recruiter emails, manage replies, and plan your next follow-up from one workspace.</p>
+              <div className={styles.heroActions}>
+                <Link className={styles.button} href="/register">Create your workspace <ArrowRight size={19} aria-hidden="true" /></Link>
+                <a className={styles.textLink} href="#product-tour">Take the product tour <ArrowDown size={17} aria-hidden="true" /></a>
+              </div>
             </div>
+            <WorkspacePreview />
           </div>
-          <WorkspacePreview />
         </section>
 
         <ProductTour className={styles.shell} />
 
         <section className={`${styles.shell} ${styles.features}`} id="features" aria-labelledby="features-title">
-          <h2 id="features-title">Tools for every stage of outreach</h2>
-          <p className={styles.featureIntro}>MailPilot uses your permission to connect to Gmail, sync mail and replies, and send messages you approve. <Link href="/privacy">Read how MailPilot uses mailbox data.</Link></p>
+          <h2 id="features-title">Tools for every stage <em>of outreach.</em></h2>
+          <div className={styles.spotlights}>
+            <article className={`${styles.spotlight} ${styles.draftSpotlight}`}>
+              <div className={styles.spotlightCopy}>
+                <span className={styles.featureIcon}><Send size={22} aria-hidden="true" /></span>
+                <h3>Personalize every introduction</h3>
+                <p>Review each recipient’s subject, message, and résumé before approving outreach.</p>
+              </div>
+              <figure className={styles.mockup}>
+                <figcaption><FileText size={16} aria-hidden="true" /> Example draft</figcaption>
+                <div className={styles.draftBody}>
+                  <p><span>To</span> Nora at Northstar Studio</p>
+                  <p><span>Subject</span> Product design internship</p>
+                  <blockquote>Hi Nora, I enjoyed seeing your team’s recent work and would love to share my portfolio.</blockquote>
+                  <span className={styles.attachment}><Paperclip size={14} aria-hidden="true" /> Design résumé.pdf</span>
+                </div>
+              </figure>
+            </article>
+            <article className={`${styles.spotlight} ${styles.inboxSpotlight}`}>
+              <div className={styles.spotlightCopy}>
+                <span className={styles.featureIcon}><Inbox size={22} aria-hidden="true" /></span>
+                <h3>Keep replies in context</h3>
+                <p>Read recruiter replies from your connected mailbox and track the next step for each application.</p>
+              </div>
+              <figure className={styles.mockup}>
+                <figcaption><Inbox size={16} aria-hidden="true" /> Example recruiter reply</figcaption>
+                <div className={styles.replyBody}>
+                  <div className={styles.sender}>
+                    <span className={`${styles.avatar} ${styles.reply}`} aria-hidden="true">FL</span>
+                    <div><strong>Fieldwork Labs</strong><small>Frontend engineer</small></div>
+                  </div>
+                  <blockquote>Thanks for reaching out. Are you available for a first interview this week?</blockquote>
+                  <span className={`${styles.status} ${styles.reply}`}>Interview</span>
+                </div>
+              </figure>
+            </article>
+          </div>
           <ul className={styles.featureList}>
             {features.map(({ icon: Icon, title, detail }) => (
               <li className={styles.feature} key={title}>
@@ -112,6 +157,19 @@ export default function Landing() {
               </li>
             ))}
           </ul>
+          <p className={styles.featureIntro}>MailPilot uses your permission to connect to Gmail, sync mail and replies, and send messages you approve. <Link href="/privacy">Read how MailPilot uses mailbox data.</Link></p>
+        </section>
+
+        <section className={`${styles.shell} ${styles.faq}`} aria-labelledby="faq-title">
+          <h2 id="faq-title">Common questions</h2>
+          <div className={styles.questions}>
+            {questions.map(({ question, answer }) => (
+              <details key={question}>
+                <summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         <section className={`${styles.shell} ${styles.workflow}`} id="workflow" aria-labelledby="workflow-title">
