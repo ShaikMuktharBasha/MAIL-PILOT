@@ -15,8 +15,11 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
     expect(reminder).not.toBeNull();
     expect(reminder!.y).toBeGreaterThanOrEqual(outreach!.y + outreach!.height);
   }
-  for (const [width, height] of [[1280, 650], [1536, 694]]) {
+  const hero = page.getByRole("region", { name: "Run your job search from one inbox." });
+  for (const [width, height] of [[1280, 650], [1536, 596], [1536, 694], [1440, 960]]) {
     await page.setViewportSize({ width, height });
+    const heroBottom = await hero.evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(heroBottom).toBeCloseTo(height, 0);
     await expect(preview).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("link", { name: "Create your workspace" })).toBeInViewport({ ratio: 1 });
   }
