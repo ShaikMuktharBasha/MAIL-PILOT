@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, ClipboardList, Inbox, Send } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardList, Inbox, Send } from "lucide-react";
 import styles from "./product-tour.module.css";
 
 const views = [
@@ -54,31 +54,33 @@ export function ProductTour({ className }: { className: string }) {
   return (
     <section className={`${className} ${styles.tour}`} id="product-tour" aria-labelledby="product-tour-title">
       <h2 id="product-tour-title">Explore the <em>workspace.</em></h2>
-      <fieldset className={styles.controls} aria-label="Product tour views">
-        {views.map((view) => (
-          <label className={styles.control} key={view.id}>
-            <input type="radio" name="mailpilot-tour" value={view.id} checked={active.id === view.id} onChange={() => setActive(view)} />
-            <span><view.icon size={18} aria-hidden="true" />{view.title}</span>
-          </label>
-        ))}
-      </fieldset>
-      <div className={styles.example} aria-live="polite">
-        <div className={styles.copy}>
-          <span className={styles.icon}><ActiveIcon size={24} aria-hidden="true" /></span>
-          <h3>{active.heading}</h3>
-          <p>{active.detail}</p>
-        </div>
-        <div className={styles.sample}>
-          <table>
-            <caption>Example {active.title.toLowerCase()}</caption>
-            <thead><tr>{active.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
-            <tbody>{active.rows.map(([title, context, status]) => (
-              <tr key={title}>
-                <td><strong>{title}</strong><small>{context}</small></td>
-                <td><span className={styles.status}>{status}</span></td>
-              </tr>
-            ))}</tbody>
-          </table>
+      <div className={styles.console}>
+        <fieldset className={styles.controls} aria-label="Product tour views">
+          {views.map((view) => (
+            <label className={styles.control} key={view.id}>
+              <input type="radio" name="mailpilot-tour" value={view.id} checked={active.id === view.id} onChange={() => setActive(view)} />
+              <span><view.icon size={18} aria-hidden="true" />{view.title}<ArrowRight className={styles.controlArrow} size={16} aria-hidden="true" /></span>
+            </label>
+          ))}
+        </fieldset>
+        <div className={styles.example} aria-live="polite">
+          <div className={styles.copy}>
+            <span className={styles.icon}><ActiveIcon size={24} aria-hidden="true" /></span>
+            <h3>{active.heading}</h3>
+            <p>{active.detail}</p>
+          </div>
+          <div className={styles.sample}>
+            <table>
+              <caption>Example {active.title.toLowerCase()}</caption>
+              <thead><tr>{active.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+              <tbody>{active.rows.map(([title, context, status]) => (
+                <tr key={title}>
+                  <td><strong>{title}</strong><small>{context}</small></td>
+                  <td><span className={styles.status}>{status}</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>

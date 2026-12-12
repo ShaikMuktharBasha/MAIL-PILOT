@@ -1,13 +1,13 @@
 .tour {
   scroll-margin-top: 24px;
-  padding-block: 34px clamp(56px, 8vw, 96px);
-  border-top: 1px solid var(--rule);
+  padding-block: clamp(42px, 7vw, 95px);
 }
 
 .tour h2 {
   font-size: clamp(2.25rem, 5vw, 4.5rem);
   line-height: 1.02;
   letter-spacing: -.065em;
+  text-align: center;
 }
 
 .tour h2 em {
@@ -16,15 +16,24 @@
   font-weight: 400;
 }
 
+.console {
+  display: grid;
+  grid-template-columns: minmax(168px, .26fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 30px;
+  padding: 10px;
+  border: 1px solid #264639;
+  border-radius: 23px;
+  background: #142f29;
+  box-shadow: 0 22px 46px -35px #142f2980;
+}
+
 .controls {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
   gap: 5px;
-  margin-top: 24px;
-  padding: 5px;
-  border: 1px solid var(--rule);
-  border-radius: 13px;
-  background: #eaf0e6;
+  min-width: 0;
+  padding: 6px;
 }
 
 .control { position: relative; min-width: 0; }
@@ -41,50 +50,47 @@
 .control span {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 11px;
   border-radius: 8px;
-  color: var(--secondary);
+  color: #d9e7dc;
   cursor: pointer;
 }
 
 .control svg { flex: none; }
-.control input:not(:checked) + span:hover { background: #f8faf4; }
-.control input:checked + span { color: #fff; background: var(--forest); }
-.control input:focus-visible + span { outline: 2px solid #457454; outline-offset: 2px; }
+.controlArrow { visibility: hidden; margin-left: auto; }
+.control input:not(:checked) + span:hover { background: #2c4d41; }
+.control input:checked + span { color: #142f29; background: var(--mint); }
+.control input:checked + span .controlArrow { visibility: visible; }
+.control input:focus-visible + span { outline: 2px solid var(--mint); outline-offset: 2px; }
 
 .example {
   display: grid;
-  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  min-width: 0;
   overflow: hidden;
-  margin-top: 12px;
-  border: 1px solid var(--rule);
-  border-radius: 18px;
+  border-radius: 15px;
   background: #fcfcf7;
 }
 
 .copy {
   display: grid;
-  align-content: center;
-  gap: 13px;
-  padding: clamp(22px, 4vw, 56px);
-  color: #f8fcf5;
-  background:
-    radial-gradient(circle at 1px 1px, #d4f7a623 1px, transparent 1.2px) 0 0 / 16px 16px,
-    radial-gradient(ellipse at 110% 0%, #39644c, transparent 75%),
-    var(--forest);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 14px;
+  padding: clamp(15px, 2.5vw, 32px);
+  background: linear-gradient(110deg, #edf3e6, #e2edd9);
 }
 
 .icon {
   display: grid;
+  grid-row: 1 / span 2;
   width: 44px;
   height: 44px;
   place-items: center;
   border-radius: 10px;
-  background: var(--mint);
-  color: var(--forest);
+  background: var(--forest);
+  color: var(--mint);
 }
 
 .copy h3 {
@@ -95,10 +101,10 @@
   text-wrap: balance;
 }
 
-.copy p { max-width: 33ch; color: #d6e5da; font-size: 1rem; }
+.copy p { max-width: 58ch; color: var(--secondary); font-size: .96rem; }
 
 .sample {
-  padding: clamp(14px, 3.4vw, 45px);
+  padding: clamp(12px, 2.5vw, 32px);
   align-self: center;
   min-width: 0;
 }
@@ -123,11 +129,16 @@
 }
 
 @media (max-width: 740px) {
-  .example { grid-template-columns: minmax(0, 1fr); }
+  .console { grid-template-columns: minmax(0, 1fr); }
+  .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 2px; }
+  .control span { justify-content: center; gap: 6px; padding-inline: 4px; }
+  .controlArrow { display: none; }
 }
 
 @media (max-width: 475px) {
   .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sample th, .sample td { padding-inline: 6px; }
   .sample th:last-child { width: 34%; }
+  .copy { grid-template-columns: minmax(0, 1fr); }
+  .icon { grid-row: auto; margin-bottom: 4px; }
 }

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, ChartNoAxesCombined, Check, ChevronDown, ClipboardList, FileText, Inbox, Paperclip, Send, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, ChartNoAxesCombined, ChevronDown, ClipboardList, FileText, Inbox, Paperclip, Send, Users } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ProductTour } from "./product-tour";
+import flightArtwork from "./mailpilot-flight.webp";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
@@ -25,9 +27,9 @@ const features = [
 ];
 
 const workflow = [
-  { title: "Prepare your outreach", detail: "Import contacts, choose a template, and attach the right résumé." },
-  { title: "Review each message", detail: "Check the subject and body for each recipient before approving a campaign." },
-  { title: "Follow up on replies", detail: "Track the conversation alongside the application and set a reminder when you need one." },
+  { icon: Users, title: "Prepare your outreach", detail: "Import contacts, choose a template, and attach the right résumé." },
+  { icon: ClipboardList, title: "Review each message", detail: "Check the subject and body for each recipient before approving a campaign." },
+  { icon: CalendarClock, title: "Follow up on replies", detail: "Track the conversation alongside the application and set a reminder when you need one." },
 ];
 
 const questions = [
@@ -79,10 +81,11 @@ function WorkspacePreview() {
 export default function Landing() {
   return (
     <div className={styles.page} id="top">
-      <header className={styles.header}>
+      <header className={`${styles.header} ${styles.landingHeader}`}>
         <div className={`${styles.shell} ${styles.nav}`}>
           <Link className={styles.brand} href="/" aria-label="MailPilot home"><Brand /></Link>
           <nav className={styles.navigation} aria-label="Main navigation">
+            <a href="#product-tour">Product tour</a>
             <a href="#features">Features</a>
             <a href="#workflow">How it works</a>
           </nav>
@@ -95,10 +98,13 @@ export default function Landing() {
 
       <main>
         <section className={styles.heroBand} aria-labelledby="landing-title">
+          <div className={styles.heroArtwork}>
+            <Image src={flightArtwork} alt="" fill preload sizes="(max-width: 960px) 100vw, 83vw" />
+          </div>
           <div className={`${styles.shell} ${styles.hero}`}>
             <div className={styles.heroCopy}>
               <h1 id="landing-title">Run your job search <em>from one inbox.</em></h1>
-              <p>Review recruiter emails, manage replies, and plan your next follow-up from one workspace.</p>
+              <p>Send thoughtful recruiter emails, track your applications, and keep the conversation going.</p>
               <div className={styles.heroActions}>
                 <Link className={styles.button} href="/register">Create your workspace <ArrowRight size={19} aria-hidden="true" /></Link>
                 <a className={styles.textLink} href="#product-tour">Take the product tour <ArrowDown size={17} aria-hidden="true" /></a>
@@ -157,7 +163,24 @@ export default function Landing() {
               </li>
             ))}
           </ul>
-          <p className={styles.featureIntro}>MailPilot uses your permission to connect to Gmail, sync mail and replies, and send messages you approve. <Link href="/privacy">Read how MailPilot uses mailbox data.</Link></p>
+          <p className={styles.featureIntro}>MailPilot uses your permission to connect to Gmail, sync mail and replies, and send messages you approve. <Link href="/privacy">How MailPilot uses mailbox data <ArrowUpRight size={14} aria-hidden="true" /></Link></p>
+        </section>
+
+        <section className={styles.workflowBand} id="workflow" aria-labelledby="workflow-title">
+          <div className={`${styles.shell} ${styles.workflow}`}>
+            <div className={styles.workflowIntro}>
+              <h2 id="workflow-title">From first email to <em>follow-up.</em></h2>
+              <Link className={`${styles.button} ${styles.lightButton}`} href="/register">Get started <ArrowRight size={19} aria-hidden="true" /></Link>
+            </div>
+            <ol className={styles.steps}>
+              {workflow.map(({ icon: Icon, title, detail }) => (
+                <li className={styles.step} key={title}>
+                  <span className={styles.stepIcon}><Icon size={21} aria-hidden="true" /></span>
+                  <h3>{title}</h3><p>{detail}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
 
         <section className={`${styles.shell} ${styles.faq}`} aria-labelledby="faq-title">
@@ -170,21 +193,6 @@ export default function Landing() {
               </details>
             ))}
           </div>
-        </section>
-
-        <section className={`${styles.shell} ${styles.workflow}`} id="workflow" aria-labelledby="workflow-title">
-          <div className={styles.workflowIntro}>
-            <h2 id="workflow-title">From first email to <em>follow-up.</em></h2>
-            <Link className={`${styles.button} ${styles.lightButton}`} href="/register">Get started <ArrowRight size={19} aria-hidden="true" /></Link>
-          </div>
-          <ol className={styles.steps}>
-            {workflow.map(({ title, detail }) => (
-              <li className={styles.step} key={title}>
-                <span className={styles.stepIcon}><Check size={17} aria-hidden="true" /></span>
-                <div><h3>{title}</h3><p>{detail}</p></div>
-              </li>
-            ))}
-          </ol>
         </section>
       </main>
 
