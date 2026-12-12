@@ -129,6 +129,7 @@
 .heroBand {
   position: relative;
   isolation: isolate;
+  overflow: clip;
   color: #f6fbf1;
   background: #0c211d;
 }
@@ -136,7 +137,7 @@
 .heroArtwork {
   position: absolute;
   z-index: -1;
-  inset: 0 0 0 17%;
+  inset: -42px 0 0 23%;
 }
 
 .heroArtwork img {
@@ -157,13 +158,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(24px, 4vw, 66px);
-  min-height: 670px;
-  padding-block: 64px 68px;
+  gap: clamp(28px, 5vw, 76px);
+  min-height: clamp(520px, 82svh - 30px, 620px);
+  padding-block: clamp(44px, 7svh, 72px);
 }
 
 .heroCopy h1 {
-  font-size: clamp(3.6rem, 6.8vw, 6.6rem);
+  font-size: clamp(3.4rem, 5.9vw, 5.45rem);
   font-weight: 660;
   line-height: 0.96;
   letter-spacing: -0.075em;
@@ -185,8 +186,8 @@
 }
 
 .heroCopy > p {
-  max-width: 37ch;
-  margin-top: 24px;
+  max-width: 39ch;
+  margin-top: 20px;
   color: #d6e6da;
   font-size: clamp(1rem, 1.45vw, 1.2rem);
   line-height: 1.6;
@@ -195,7 +196,7 @@
 .heroActions {
   flex-wrap: wrap;
   gap: 8px 22px;
-  margin-top: 30px;
+  margin-top: 24px;
 }
 
 .heroActions .button,
@@ -211,12 +212,8 @@
 
 .preview {
   display: grid;
-  position: relative;
-  isolation: isolate;
   overflow: hidden;
-  align-self: end;
-  margin-top: 180px;
-  padding: clamp(14px, 2vw, 26px);
+  padding: clamp(14px, 1.6vw, 22px);
   border: 1px solid #dbf5d34d;
   border-radius: 22px;
   background: #143a30e8;
@@ -224,7 +221,7 @@
 }
 
 .previewCaption {
-  margin-bottom: 17px;
+  margin-bottom: 12px;
   color: #d9edcf;
   font-size: 0.75rem;
   font-weight: 630;
@@ -300,7 +297,7 @@
 }
 
 .previewContent {
-  padding: clamp(13px, 1.7vw, 25px);
+  padding: clamp(13px, 1.4vw, 20px);
 }
 
 .previewHeading {
@@ -308,7 +305,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 17px;
+  margin-bottom: 13px;
 }
 
 .previewHeading p {
@@ -761,10 +758,6 @@
     background:
       linear-gradient(180deg, #0c211d 0%, #0c211d00 34%, #0c211d00 60%, #0c211d 100%),
       linear-gradient(90deg, #0c211de8, #0c211d00 80%);
-  }
-
-  .preview {
-    margin-top: 0;
   }
 
   .heroCopy,

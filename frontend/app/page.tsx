@@ -99,7 +99,7 @@ export default function Landing() {
       <main>
         <section className={styles.heroBand} aria-labelledby="landing-title">
           <div className={styles.heroArtwork}>
-            <Image src={flightArtwork} alt="" fill preload sizes="(max-width: 960px) 100vw, 83vw" />
+            <Image src={flightArtwork} alt="" fill preload sizes="(max-width: 960px) 100vw, 77vw" />
           </div>
           <div className={`${styles.shell} ${styles.hero}`}>
             <div className={styles.heroCopy}>

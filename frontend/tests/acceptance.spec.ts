@@ -15,6 +15,12 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
     expect(reminder).not.toBeNull();
     expect(reminder!.y).toBeGreaterThanOrEqual(outreach!.y + outreach!.height);
   }
+  for (const [width, height] of [[1280, 650], [1536, 694]]) {
+    await page.setViewportSize({ width, height });
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "Create your workspace" })).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
   const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
   expect(navigation).not.toBeNull();
   expect(navigation!.x + navigation!.width / 2).toBeCloseTo(720, 0);
