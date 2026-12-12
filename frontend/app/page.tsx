@@ -8,6 +8,7 @@ import styles from "./landing.module.css";
 export const metadata: Metadata = {
   title: { absolute: "MailPilot — Email and recruiter outreach" },
   description: "Review recruiter outreach, manage email replies, and track applications and follow-ups in MailPilot.",
+  verification: { google: "PLfuHsE-NMLGBV0rUXO1YA4jaLTR1yT6LmrT8iZKLFQ" },
 };
 
 const sampleOutreach = [
@@ -101,6 +102,7 @@ export default function Landing() {
 
         <section className={`${styles.shell} ${styles.features}`} id="features" aria-labelledby="features-title">
           <h2 id="features-title">Tools for every stage of outreach</h2>
+          <p className={styles.featureIntro}>MailPilot uses your permission to connect to Gmail, sync mail and replies, and send messages you approve. <Link href="/privacy">Read how MailPilot uses mailbox data.</Link></p>
           <ul className={styles.featureList}>
             {features.map(({ icon: Icon, title, detail }) => (
               <li className={styles.feature} key={title}>

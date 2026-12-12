@@ -382,6 +382,9 @@
   max-width: 21ch;
 }
 
+.featureIntro { max-width: 65ch; margin-top: 12px; color: var(--secondary); }
+.featureIntro a { text-decoration: underline; text-underline-offset: 3px; }
+
 .featureList {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
