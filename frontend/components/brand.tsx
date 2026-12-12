@@ -1,5 +1,10 @@
-import { Send } from "lucide-react";
+import Image from "next/image";
+import logo from "./mailpilot-logo.png";
 
 export function Brand() {
-  return <span className="brand"><span className="brand-mark"><Send size={17} strokeWidth={2.3} /></span>MailPilot</span>;
+  return (
+    <span className="brand">
+      <Image className="brand-art" src={logo} alt="MailPilot" sizes="170px" loading="eager" />
+    </span>
+  );
 }

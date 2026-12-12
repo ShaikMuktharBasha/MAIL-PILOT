@@ -30,8 +30,6 @@
   border-bottom: 1px solid var(--rule);
 }
 
-.header :global(.brand) { font-size: 20px; }
-
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

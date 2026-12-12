@@ -56,10 +56,10 @@ small, .muted { color: var(--muted); }
 .button.outline { color: var(--foreground); background: var(--card); border-color: var(--line); }
 .button.ghost { color: var(--muted); background: transparent; }
 .button.ghost:hover, .button.outline:hover { background: var(--hover); }
-.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 740; font-size: 17px; letter-spacing: -.04em; }
-.brand-mark, .icon-box { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; flex: none; }
-.brand-mark { color: var(--forest); background: var(--mint); border-radius: 11px; }
-.icon-box { color: var(--primary); background: var(--tint); }
+.brand { position: relative; display: block; width: var(--brand-width, 150px); aspect-ratio: 1920 / 438; overflow: hidden; }
+/* Frame the artwork inside the PNG’s transparent margins. */
+.brand-art { position: absolute; top: 50%; left: -6.6%; width: 113.125%; max-width: none; height: auto; transform: translateY(-51%); }
+.icon-box { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; flex: none; color: var(--primary); background: var(--tint); }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 form, .form-stack { display: grid; gap: 14px; }
 label { display: grid; gap: 5px; font-weight: 600; }
@@ -80,6 +80,7 @@ textarea { min-height: 112px; resize: vertical; }
   color: var(--foreground); background: var(--forest); border-right: 1px solid var(--line);
 }
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 16px; height: 64px; flex: none; border-bottom: 1px solid var(--line); }
+.sidebar-head > a { --brand-width: 137px; display: inline-flex; padding: 5px 8px; border-radius: 8px; background: var(--paper); }
 .sidebar nav { flex: 1; overflow: auto; padding: 12px 10px; }
 .sidebar section + section { margin-top: 19px; }
 .sidebar h2 { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding: 0 10px; margin-bottom: 6px; }
@@ -134,7 +135,8 @@ dialog::backdrop { background: #101e1a80; }
   .workspace, .workspace.collapsed { display: block; }
   .sidebar { display: none; position: fixed; left: 0; width: min(250px, 80vw); z-index: 5; box-shadow: 0 0 0 100vmax #101e1a66; }
   .workspace.mobile-open .sidebar { display: flex; }
-  .collapsed .sidebar-head > a, .collapsed .nav-text, .collapsed .sidebar h2 { display: initial; }
+  .collapsed .sidebar-head > a { display: inline-flex; }
+  .collapsed .nav-text, .collapsed .sidebar h2 { display: initial; }
   .collapsed .nav-link { justify-content: flex-start; }
   .mobile-menu { display: inline-flex; }
   .topbar { padding: 0 13px; }

@@ -42,19 +42,6 @@
   flex: none;
 }
 
-.brand :global(.brand) {
-  font-size: 20px;
-  letter-spacing: -0.06em;
-}
-
-.brand :global(.brand-mark) {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  color: var(--forest);
-  background: var(--mint);
-}
-
 .navigation,
 .navActions {
   gap: clamp(14px, 2.6vw, 36px);
@@ -539,13 +526,7 @@
   }
 
   .brand :global(.brand) {
-    font-size: 18px;
-    gap: 7px;
-  }
-
-  .brand :global(.brand-mark) {
-    width: 32px;
-    height: 32px;
+    --brand-width: 116px;
   }
 
   .hero {
