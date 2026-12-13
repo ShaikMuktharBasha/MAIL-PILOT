@@ -37,6 +37,35 @@ def test_gmail_history_carries_pagination_and_applies_deletion(monkeypatch):
     assert calls[1][2]["pageToken"] == "page-two"
 
 
+def test_gmail_backfill_requests_small_pages_and_resumes(monkeypatch):
+    provider = MailProvider.__new__(MailProvider)
+    folders = ("inbox", "sent", "archive", "trash", "spam", "draft")
+    cursor = {}
+    calls = []
+
+    def call(method, path, *, params=None):
+        if path == "/profile":
+            return {"historyId": "22"}
+        if path == "/history":
+            return {"historyId": "23"}
+        calls.append(params)
+        if params.get("labelIds") == "INBOX" and "pageToken" not in params:
+            return {"messages": [{"id": "first"}], "nextPageToken": "inbox-next"}
+        if params.get("pageToken") == "inbox-next":
+            return {"messages": [{"id": "second"}]}
+        return {}
+
+    monkeypatch.setattr(provider, "call", call)
+    monkeypatch.setattr(provider, "gmail_message", lambda message_id: {"provider_id": message_id})
+    assert list(provider.gmail_sync(cursor, folders)) == [{"provider_id": "first"}]
+    assert len(calls) == len(folders)
+    assert all(call["maxResults"] == 5 for call in calls)
+    assert cursor["gmail_pages"] == {"inbox": "inbox-next"}
+    assert list(provider.gmail_sync(cursor, folders)) == [{"provider_id": "second"}]
+    assert calls[-1]["pageToken"] == "inbox-next"
+    assert cursor["gmail_pages"] == {}
+
+
 def test_graph_cursors_are_per_folder_and_reject_other_hosts(monkeypatch):
     provider = MailProvider.__new__(MailProvider)
     provider.gmail = False

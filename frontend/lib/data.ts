@@ -25,11 +25,11 @@ export function useAction() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const cache = useQueryClient();
-  async function run<T>(work: () => Promise<T>, success = "", refresh = true) {
+  async function run<T>(work: () => Promise<T>, success: string | ((value: T) => string) = "", refresh = true) {
     setBusy(true); setError(""); setMessage("");
     try {
       const value = await work();
-      setMessage(success);
+      setMessage(typeof success === "function" ? success(value) : success);
       if (refresh) void cache.invalidateQueries();
       return value;
     } catch (reason) {

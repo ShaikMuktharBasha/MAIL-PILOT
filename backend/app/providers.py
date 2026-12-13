@@ -81,12 +81,13 @@ def checked(response, *, sending=False):
     return response.json() if response.content else {}
 
 
-def request(method, url, *, token=None, sending=False, **kwargs):
+def request(method, url, *, token=None, sending=False, client=None, **kwargs):
     headers = kwargs.pop("headers", {})
     if token:
         headers["Authorization"] = "Bearer " + token
     try:
-        response = httpx.request(method, url, headers=headers, timeout=25, **kwargs)
+        send_request = client.request if client is not None else httpx.request
+        response = send_request(method, url, headers=headers, timeout=25, **kwargs)
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
         raise ProviderError(None) from None
     except httpx.TransportError:
@@ -175,7 +176,8 @@ class MailProvider:
             if self.gmail or parts.scheme != "https" or parts.netloc != "graph.microsoft.com" or not parts.path.startswith("/v1.0/"):
                 raise ProviderError(502)
             url = path
-        return request(method, url, token=self.token, headers=headers, **kwargs)
+        return request(method, url, token=self.token, headers=headers, client=getattr(self, "_sync_client", None),
+                       **kwargs)
 
     def send(self, message, *, thread_id=None):
         content = message.as_bytes(policy=policy.SMTP)
@@ -202,10 +204,16 @@ class MailProvider:
     def recent(self):
         latest_folders = ("inbox", "sent", "archive", "trash", "spam", "draft")
         cursor = dict(self.account.sync_cursor or {})
-        if self.gmail:
-            yield from self.gmail_sync(cursor, latest_folders)
-        else:
-            yield from self.graph_sync(cursor, latest_folders)
+        # Reuse the connection across message reads and folder listings within one sync.
+        with httpx.Client() as client:
+            self._sync_client = client
+            try:
+                if self.gmail:
+                    yield from self.gmail_sync(cursor, latest_folders)
+                else:
+                    yield from self.graph_sync(cursor, latest_folders)
+            finally:
+                self._sync_client = None
         self.account.sync_cursor = cursor
 
     def gmail_sync(self, cursor, folders):
@@ -214,7 +222,7 @@ class MailProvider:
         pages = dict(cursor.get("gmail_pages", {}))
         seen = set()
         if history_id:
-            params = {"startHistoryId": history_id, "maxResults": 50}
+            params = {"startHistoryId": history_id, "maxResults": 10}
             if history_token:
                 params["pageToken"] = history_token
             try:
@@ -249,7 +257,7 @@ class MailProvider:
 
         for folder, page_token in list(pages.items()):
             label = {"sent": "SENT", "trash": "TRASH", "spam": "SPAM", "draft": "DRAFT", "inbox": "INBOX"}.get(folder)
-            params = {"maxResults": 25}
+            params = {"maxResults": 5}
             if label:
                 params["labelIds"] = label
                 params["includeSpamTrash"] = "true"

@@ -13,6 +13,7 @@ import { Empty, Heading, QueryStatus } from "./states";
 export function ConnectedAccounts() {
   const result = useData<Accounts>("/accounts");
   const action = useAction();
+  const [syncing, setSyncing] = useState<string | null>(null);
   return <><Heading title="Connected Accounts" detail="Connect Gmail or Outlook to sync messages and choose a verified sender." />
     <QueryStatus pending={result.isPending} error={result.error} />
     {result.data && <><div className="grid-two">{(["gmail", "outlook"] as const).map((provider) => <section className="card" key={provider}>
@@ -23,10 +24,16 @@ export function ConnectedAccounts() {
     <section className="card"><h2>Mailboxes</h2>{result.data.sandbox && <p className="chip">Sandbox enabled · live delivery disabled</p>}
       {result.data.accounts.length ? <Table columns={["Email", "Provider", "Actions"]}>{result.data.accounts.map((row) => <tr key={row.id}>
         <td>{row.email}</td><td>{row.provider}</td><td><div className="actions">
-          <Button variant="outline" disabled={action.busy} onClick={() => void action.run(async () => {
-            const output = await send<{ imported: number; replies: number }>("/accounts/" + row.id + "/sync", {});
-            return output;
-          }, "Mailbox sync finished.")}>Sync</Button>
+          <Button variant="outline" disabled={action.busy} onClick={async () => {
+            setSyncing(row.id);
+            try {
+              await action.run(() => send<{ imported: number; replies: number }>("/accounts/" + row.id + "/sync", {}),
+                ({ imported }) => imported === 0 ? "Sync complete. No new messages in this batch."
+                  : `Sync complete. Imported ${imported} ${imported === 1 ? "message" : "messages"}.`);
+            } finally {
+              setSyncing(null);
+            }
+          }}>{syncing === row.id ? "Syncing…" : "Sync"}</Button>
           <Button variant="ghost" disabled={action.busy} onClick={() => {
             if (window.confirm("Disconnect " + row.email + "?")) void action.run(() => api("/accounts/" + row.id, { method: "DELETE" }), "Mailbox disconnected.");
           }}>Disconnect</Button></div></td></tr>)}</Table> : <Empty>No connected accounts.</Empty>}
