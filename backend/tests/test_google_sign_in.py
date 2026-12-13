@@ -1,3 +1,5 @@
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 
 from app import accounts
@@ -63,3 +65,16 @@ def test_google_keeps_existing_password_accounts_separate(client, google_claims)
     response = client.post("/api/auth/google/credential", json={"credential": "verified-credential"})
     assert response.status_code == 409
     assert client.get("/api/users/me").status_code == 401
+
+
+def test_google_redirect_sign_in_opens_everyday_email(client, google_claims, monkeypatch):
+    monkeypatch.setattr(settings(), "google_client_secret", "test-secret")
+    monkeypatch.setattr(accounts, "token_exchange", lambda *_args, **_kwargs: {"access_token": "test-token"})
+    monkeypatch.setattr(accounts, "account_identity", lambda *_args: google_claims)
+    start = client.get("/api/auth/google", follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+    response = client.get("/api/oauth/google/callback", params={"state": state, "code": "test-code"},
+                          follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "http://localhost:3000/workspace/email"
+    assert client.get("/api/users/me").json()["email"] == google_claims["email"]

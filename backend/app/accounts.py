@@ -142,8 +142,7 @@ def oauth_finish(provider, request, db, state, code):
     root = settings().frontend_url.rstrip("/")
     if provider == "google":
         user = get_google_user(db, identity)
-        path = "/workspace" if user.profile.get("onboarded") else "/workspace/onboarding"
-        response = RedirectResponse(root + path, status_code=303)
+        response = RedirectResponse(root + "/workspace/email", status_code=303)
         start_session(db, response, user)
     else:
         account = db.scalar(select(Account).where(Account.user_id == user.id, Account.provider == provider,

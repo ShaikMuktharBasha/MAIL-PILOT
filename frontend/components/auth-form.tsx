@@ -60,7 +60,7 @@ export function AuthForm({ mode }: { mode: string }) {
         const user = await send<User>("/auth/" + mode, values);
         client.clear();
         client.setQueryData(["user"], user);
-        router.replace(registerMode ? "/workspace/onboarding" : "/workspace");
+        router.replace(registerMode ? "/workspace/onboarding" : "/workspace/email");
       }
     } catch (error) {
       setFeedback({ error: (error as Error).message });
@@ -85,7 +85,7 @@ export function AuthForm({ mode }: { mode: string }) {
         {(mode === "login" || registerMode) && <div className={styles.google}><GoogleSignIn onSignedIn={(user) => {
           client.clear();
           client.setQueryData(["user"], user);
-          router.replace(user.profile.onboarded ? "/workspace" : "/workspace/onboarding");
+          router.replace(registerMode && !user.profile.onboarded ? "/workspace/onboarding" : "/workspace/email");
         }} /></div>}
         <div className={styles.accountLink}>{mode === "login" ? <p>New to MailPilot? <Link href="/register">Create an account</Link></p> : <Link href="/login">{registerMode ? "Already have an account? Sign in" : "Back to sign in"}</Link>}</div>
       </section>

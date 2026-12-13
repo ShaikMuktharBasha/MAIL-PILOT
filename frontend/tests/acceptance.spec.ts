@@ -151,4 +151,17 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
     await expect(page.getByText("Loading workspace data…")).toHaveCount(0);
     await expect(page.getByRole("alert").filter({ hasText: "The request could not be completed." })).toHaveCount(0);
   }
+
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email address").fill("candidate@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("an-example-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/email$/);
+  await expect(page.getByRole("heading", { name: "Everyday email", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await sections.getByRole("link", { name: "Recruiter outreach" }).click();
+  await expect(page.getByRole("heading", { name: "Outreach Dashboard", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Java internship outreach" })).toBeVisible();
 });

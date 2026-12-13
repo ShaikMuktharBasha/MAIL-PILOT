@@ -51,7 +51,7 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
 
   return <div className={"workspace" + (collapsed ? " collapsed" : "") + (mobile ? " mobile-open" : "")}>
     <aside className="sidebar">
-      <div className="sidebar-head"><Link href="/workspace" onClick={() => setMobile(false)}><Brand /></Link>
+      <div className="sidebar-head"><Link href="/workspace/email" onClick={() => setMobile(false)}><Brand /></Link>
         <Button variant="ghost" className="icon-button" aria-label={mobile ? "Close navigation" : "Toggle sidebar"} onClick={() => mobile ? setMobile(false) : setCollapsed(!collapsed)}>{mobile ? <X size={17} /> : <PanelLeft size={17} />}</Button>
       </div>
       <nav className="workspace-sections" aria-label="Workspace sections">
