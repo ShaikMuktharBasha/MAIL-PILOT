@@ -118,17 +118,31 @@ export function Onboarding() {
   const router = useRouter();
   const steps = ["Welcome", "Connect a mailbox", "Configure AI", "Candidate profile", "Upload a resume", "Sending preferences", "Finish"];
   const links = ["", "settings/accounts", "settings/ai", "", "resumes", "settings/sending"];
-  return <><Heading title="Get Started" detail="Set up your MailPilot workspace." />
+  function finish(path: string) {
+    if (values.data) {
+      const { name, profile } = values.data;
+      void action.run(async () => {
+        await send("/users/me", { name, ...profile, onboarded: true }, "PUT");
+        router.replace(path);
+      });
+    }
+  }
+  return <><Heading title="Get Started" detail="Choose what you want to use MailPilot for today." />
+    {step === 0 && <section className="card section-choice">
+      <span className="icon-box"><Inbox size={18} aria-hidden="true" /></span>
+      <h2>Everyday email</h2>
+      <p>Connect your mailbox, read and reply to messages, and schedule individual emails.</p>
+      <Button variant="outline" disabled={action.busy || !values.data} onClick={() => finish("/workspace/email")}>Open everyday email <ArrowRight size={15} aria-hidden="true" /></Button>
+      <QueryStatus pending={values.isPending} error={values.error} retry={() => void values.refetch()} />
+    </section>}
     <section className="card wizard"><small>Step {step + 1} of {steps.length}</small><h2>{steps[step]}</h2>
-      {step === 0 && <p>Connect your email, prepare your candidate profile, and set up your first outreach campaign.</p>}
+      {step === 0 && <p>For recruiter outreach, connect your email, prepare your candidate profile, and set up your first campaign.</p>}
       {links[step] && <p><Link className="button outline" href={"/workspace/" + links[step]} target="_blank">Open {steps[step].toLowerCase()} <ArrowRight size={15} /></Link></p>}
       {step === 6 && <p>Your workspace is ready. You can update the setup from Settings at any time.</p>}
       <Feedback action={action} />
       <div className="actions">{step > 0 && <Button variant="outline" onClick={() => setStep(step - 1)}>Back</Button>}
-        {step < steps.length - 1 ? <Button onClick={() => setStep(step + 1)}>{step ? "Continue or skip" : "Continue"}</Button> :
-          <Button disabled={action.busy || !values.data} onClick={() => values.data && void action.run(async () => {
-            await send("/users/me", { name: values.data!.name, ...values.data!.profile, onboarded: true }, "PUT"); router.replace("/workspace");
-          })}>Open dashboard</Button>}</div>
+        {step < steps.length - 1 ? <Button disabled={action.busy} onClick={() => setStep(step + 1)}>{step ? "Continue or skip" : "Set up recruiter outreach"}</Button> :
+          <Button disabled={action.busy || !values.data} onClick={() => finish("/workspace")}>Open dashboard</Button>}</div>
     </section>{step === 3 && <ProfilePage embedded onSaved={() => setStep(4)} />}
   </>;
 }

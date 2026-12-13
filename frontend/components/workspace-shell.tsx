@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ChevronRight, Menu, Moon, PanelLeft, Search, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type User } from "@/lib/api";
-import { destinations, navigation, titleFor, workspacePath } from "@/lib/navigation";
+import { areaFor, destinations, sharedNavigation, titleFor, workspaceAreas, workspacePath } from "@/lib/navigation";
 import { Brand } from "./brand";
 import { Button } from "./ui/button";
 
@@ -15,6 +15,8 @@ type Notice = { id: string; title: string; body: string; read: boolean };
 export function WorkspaceShell({ children, user }: { children: ReactNode; user: User }) {
   const path = usePathname();
   const slug = path.replace(/^\/workspace\/?/, "");
+  const area = areaFor(slug);
+  const navigation = area ? [area, ...sharedNavigation] : sharedNavigation;
   const router = useRouter();
   const client = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
@@ -52,6 +54,14 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
       <div className="sidebar-head"><Link href="/workspace" onClick={() => setMobile(false)}><Brand /></Link>
         <Button variant="ghost" className="icon-button" aria-label={mobile ? "Close navigation" : "Toggle sidebar"} onClick={() => mobile ? setMobile(false) : setCollapsed(!collapsed)}>{mobile ? <X size={17} /> : <PanelLeft size={17} />}</Button>
       </div>
+      <nav className="workspace-sections" aria-label="Workspace sections">
+        {workspaceAreas.map(({ id, name, slug: landing, icon: Icon }) =>
+          <Link key={id} className={"nav-link" + (area?.id === id ? " active" : "")}
+            href={workspacePath(landing)} aria-current={area?.id === id ? "true" : undefined} title={name} aria-label={name}
+            onClick={() => { setMobile(false); setMenu(null); }}>
+            <Icon size={17} aria-hidden="true" /><span className="nav-text">{name}</span>
+          </Link>)}
+      </nav>
       <nav aria-label="Workspace navigation">{navigation.map((group) => <section key={group.name}>
         <h2>{group.name}</h2>
         {group.links.map(({ slug: itemSlug, title, icon: Icon }) => <Link
@@ -65,7 +75,7 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
       <header className="topbar">
         <div className="breadcrumbs">
           <Button variant="ghost" className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobile(true)}><Menu size={18} /></Button>
-          <Link className="breadcrumb-root" href="/workspace">Workspace</Link><ChevronRight className="breadcrumb-root" size={13} /><strong>{titleFor(slug)}</strong>
+          <Link className="breadcrumb-root" href={workspacePath(area?.slug ?? "")}>{area?.name ?? "Workspace"}</Link><ChevronRight className="breadcrumb-root" size={13} /><strong>{titleFor(slug)}</strong>
         </div>
         <div className="toolbar">
           <Button variant="ghost" aria-label="Search workspace" onClick={() => command.current?.showModal()}><Search size={15} /><span className="search-label">Search <kbd>Ctrl K</kbd></span></Button>

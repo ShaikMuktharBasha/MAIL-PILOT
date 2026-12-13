@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Dashboard } from "@/components/dashboard";
 import { CampaignDetails, CampaignList, CreateCampaign } from "@/components/campaigns";
 import { ContactsPage, ImportPage } from "@/components/contacts";
+import { EmailHome } from "@/components/email-home";
 import { ComposePage, MailList, MessagePage } from "@/components/mail";
 import { ResumesPage, TemplatesPage } from "@/components/library";
 import { AssistantPage, ConnectedAccounts, NotificationsPage, Onboarding, PreferencePage, ProfilePage, SecurityPage } from "@/components/settings";
@@ -29,6 +30,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ slug
   }
   if (slug.length !== 1) notFound();
   switch (root) {
+    case "email": return <EmailHome />;
     case "inbox": case "sent": case "drafts": case "scheduled":
       return <MailList key={root} initial={root === "drafts" ? "draft" : root} />;
     case "compose": return <ComposePage />;

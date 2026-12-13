@@ -69,6 +69,24 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
   await page.getByRole("button", { name: "Toggle color theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
+  await page.getByRole("button", { name: "Open everyday email" }).click();
+  await expect(page.getByRole("heading", { name: "Everyday email", level: 1 })).toBeVisible();
+  const sections = page.getByRole("navigation", { name: "Workspace sections" });
+  const workspaceNavigation = page.getByRole("navigation", { name: "Workspace navigation" });
+  await expect(sections.getByRole("link", { name: "Everyday email" })).toHaveAttribute("aria-current", "true");
+  await expect(workspaceNavigation.getByRole("link", { name: "Campaigns", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Compose email" }).click();
+  await page.getByLabel("Subject").fill("Weekly project update");
+  await page.getByLabel("Message", { exact: true }).fill("Here are the notes for our next team meeting.");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  await workspaceNavigation.getByRole("link", { name: "Drafts" }).click();
+  await expect(page.getByRole("link", { name: "Weekly project update" })).toBeVisible();
+
+  await sections.getByRole("link", { name: "Recruiter outreach" }).click();
+  await expect(page.getByRole("heading", { name: "Outreach Dashboard", level: 1 })).toBeVisible();
+  await expect(sections.getByRole("link", { name: "Recruiter outreach" })).toHaveAttribute("aria-current", "true");
+  await expect(workspaceNavigation.getByRole("link", { name: "Inbox", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Resume Library" }).click();
   await page.getByLabel("Private PDF or DOCX").setInputFiles({
     name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.5\nBrowser test fixture"),
