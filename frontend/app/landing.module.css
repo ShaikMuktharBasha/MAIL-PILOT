@@ -438,6 +438,7 @@
 }
 
 .features h2,
+.workspaces h2,
 .faq h2,
 .workflowIntro h2 {
   font-size: clamp(2.15rem, 4.6vw, 4.25rem);
@@ -446,6 +447,64 @@
   letter-spacing: -0.065em;
   text-wrap: balance;
 }
+
+.workspaces {
+  padding-block: clamp(36px, 5.5vw, 76px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.workspaceCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.workspaceCard {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  grid-template-rows: auto auto 1fr auto auto;
+  gap: 10px;
+  padding: clamp(18px, 3vw, 38px);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: #edf3e6;
+}
+
+.workspaceCard h3 {
+  font-size: clamp(1.45rem, 3vw, 2.1rem);
+  font-weight: 670;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+
+.workspaceCard p {
+  max-width: 44ch;
+  color: var(--secondary);
+}
+
+.workspaceCard ul {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+
+.workspaceCard li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workspaceCard li svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.workspaceCard .featureIcon { background: #f9fbf5; }
+.workspaceCard .textLink { justify-content: flex-start; white-space: normal; }
+.workspaceCard .textLink svg { flex: none; }
+.outreachWorkspace { background: #f4eee2; border-color: #e2ddd0; }
 
 .features h2 {
   max-width: 18ch;
@@ -822,6 +881,7 @@
 
   .previewWindow,
   .spotlights,
+  .workspaceCards,
   .faq,
   .steps {
     grid-template-columns: 1fr;

@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 test("registers, imports recruiters, uploads a resume, and queues a reviewed sandbox campaign", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Run your job search from one inbox.", level: 1 })).toBeVisible();
-  const preview = page.getByRole("figure", { name: "Example workspace" });
+  await expect(page.getByRole("heading", { name: "Everyday email. Recruiter outreach.", level: 1 })).toBeVisible();
+  const preview = page.getByRole("figure", { name: "Example outreach workspace" });
   const followUp = preview.getByText("Next follow-up", { exact: true });
   for (const width of [320, 390, 768, 960, 1024, 1440]) {
     await page.setViewportSize({ width, height: 960 });
@@ -15,7 +15,7 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
     expect(reminder).not.toBeNull();
     expect(reminder!.y).toBeGreaterThanOrEqual(outreach!.y + outreach!.height);
   }
-  const hero = page.getByRole("region", { name: "Run your job search from one inbox." });
+  const hero = page.getByRole("region", { name: "Everyday email. Recruiter outreach." });
   for (const [width, height] of [[1280, 650], [1536, 596], [1536, 694], [1440, 960]]) {
     await page.setViewportSize({ width, height });
     const heroBottom = await hero.evaluate((element) => element.getBoundingClientRect().bottom);
@@ -27,10 +27,18 @@ test("registers, imports recruiters, uploads a resume, and queues a reviewed san
   const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
   expect(navigation).not.toBeNull();
   expect(navigation!.x + navigation!.width / 2).toBeCloseTo(720, 0);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Workspaces" }).click();
+  await expect(page).toHaveURL(/#workspaces$/);
+  const workspaceOptions = page.getByRole("region", { name: "Choose your workspace" });
+  await expect(workspaceOptions.getByRole("heading", { name: "Everyday Email" })).toBeVisible();
+  await expect(workspaceOptions.getByRole("heading", { name: "Recruiter Outreach" })).toBeVisible();
+  await workspaceOptions.getByRole("link", { name: "See outreach tools" }).click();
+  await expect(page).toHaveURL(/#features$/);
   await page.getByRole("link", { name: "Take the product tour" }).click();
   await expect(page).toHaveURL(/#product-tour$/);
   const tour = page.getByRole("region", { name: "Explore the workspace." });
   await expect(tour.getByRole("table", { name: "Example inbox" })).toBeVisible();
+  await expect(tour.getByText("Weekly project update")).toBeVisible();
   await tour.getByRole("radio", { name: "Inbox" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(tour.getByRole("radio", { name: "Campaigns" })).toBeChecked();

@@ -9,7 +9,7 @@ import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
   title: { absolute: "MailPilot — Email and recruiter outreach" },
-  description: "Review recruiter outreach, manage email replies, and track applications and follow-ups in MailPilot.",
+  description: "Manage everyday email, review recruiter campaigns, and track applications and follow-ups in separate MailPilot workspaces.",
   verification: { google: "PLfuHsE-NMLGBV0rUXO1YA4jaLTR1yT6LmrT8iZKLFQ" },
 };
 
@@ -41,7 +41,7 @@ const questions = [
 function WorkspacePreview() {
   return (
     <figure className={styles.preview} aria-labelledby="workspace-preview">
-      <figcaption id="workspace-preview" className={styles.previewCaption}>Example workspace</figcaption>
+      <figcaption id="workspace-preview" className={styles.previewCaption}>Example outreach workspace</figcaption>
       <div className={styles.previewWindow}>
         <div className={styles.windowBar} aria-hidden="true">
           <span className={styles.windowDots}><i /><i /><i /></span>
@@ -86,7 +86,7 @@ export default function Landing() {
           <Link className={styles.brand} href="/" aria-label="MailPilot home"><Brand /></Link>
           <nav className={styles.navigation} aria-label="Main navigation">
             <a href="#product-tour">Product tour</a>
-            <a href="#features">Features</a>
+            <a href="#workspaces">Workspaces</a>
             <a href="#workflow">How it works</a>
           </nav>
           <div className={styles.navActions}>
@@ -103,14 +103,40 @@ export default function Landing() {
           </div>
           <div className={`${styles.shell} ${styles.hero}`}>
             <div className={styles.heroCopy}>
-              <h1 id="landing-title">Run your job search <em>from one inbox.</em></h1>
-              <p>Send thoughtful recruiter emails, track your applications, and keep the conversation going.</p>
+              <h1 id="landing-title">Everyday email. <em>Recruiter outreach.</em></h1>
+              <p>Read, reply, and schedule everyday messages. Switch to Recruiter Outreach when you’re working on applications or campaigns.</p>
               <div className={styles.heroActions}>
                 <Link className={styles.button} href="/register">Create your workspace <ArrowRight size={19} aria-hidden="true" /></Link>
                 <a className={styles.textLink} href="#product-tour">Take the product tour <ArrowDown size={17} aria-hidden="true" /></a>
               </div>
             </div>
             <WorkspacePreview />
+          </div>
+        </section>
+
+        <section className={`${styles.shell} ${styles.workspaces}`} id="workspaces" aria-labelledby="workspaces-title">
+          <h2 id="workspaces-title">Choose your workspace</h2>
+          <div className={styles.workspaceCards}>
+            <article className={styles.workspaceCard} aria-labelledby="email-section-title">
+              <span className={styles.featureIcon}><Inbox size={23} aria-hidden="true" /></span>
+              <h3 id="email-section-title">Everyday Email</h3>
+              <p>Opens first after sign-in. Read and reply to messages from your connected mailboxes.</p>
+              <ul>
+                <li><FileText size={16} aria-hidden="true" /> Save and edit drafts</li>
+                <li><CalendarClock size={16} aria-hidden="true" /> Schedule individual emails</li>
+              </ul>
+              <a className={styles.textLink} href="#product-tour">Explore the product tour <ArrowRight size={17} aria-hidden="true" /></a>
+            </article>
+            <article className={`${styles.workspaceCard} ${styles.outreachWorkspace}`} aria-labelledby="outreach-section-title">
+              <span className={styles.featureIcon}><Send size={23} aria-hidden="true" /></span>
+              <h3 id="outreach-section-title">Recruiter Outreach</h3>
+              <p>Open it from the sidebar when you’re job hunting. Keep recruiter contacts, templates, and résumés together.</p>
+              <ul>
+                <li><ClipboardList size={16} aria-hidden="true" /> Review each campaign message</li>
+                <li><CalendarClock size={16} aria-hidden="true" /> Track applications and follow-ups</li>
+              </ul>
+              <a className={styles.textLink} href="#features">See outreach tools <ArrowRight size={17} aria-hidden="true" /></a>
+            </article>
           </div>
         </section>
 

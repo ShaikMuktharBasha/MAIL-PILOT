@@ -7,12 +7,12 @@ import styles from "./product-tour.module.css";
 const views = [
   {
     id: "inbox", title: "Inbox", icon: Inbox, heading: "Pick up every conversation",
-    detail: "Open recruiter replies from your connected mailbox and see the context before you respond.",
+    detail: "Read and reply to messages from a connected mailbox in Everyday Email.",
     columns: ["Conversation", "Status"],
     rows: [
-      ["Portfolio review", "Northstar Studio", "New reply"],
-      ["Frontend engineer interview", "Fieldwork Labs", "Interview"],
-      ["Platform engineering application", "Forma Systems", "Awaiting reply"],
+      ["Weekly project update", "Project team", "New reply"],
+      ["Agenda for Thursday", "Operations", "Unread"],
+      ["Updated handoff notes", "Design team", "Read"],
     ],
   },
   {
