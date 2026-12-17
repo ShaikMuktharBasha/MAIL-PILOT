@@ -246,3 +246,22 @@ def test_schedule_simulated_mail(client):
         db.get(Message, message_id).scheduled_at = now() - timedelta(seconds=1)
     worker.single_task.run(message_id)
     assert client.get("/api/messages/" + message_id).json()["folder"] == "simulated"
+
+def test_api_keys_alone_do_not_enable_external_ai(client, monkeypatch):
+    from app import workspace
+
+    register(client)
+    config = workspace.settings()
+    monkeypatch.setattr(config, "gemini_api_key", "test-key")
+    monkeypatch.setattr(config, "openai_api_key", "test-key")
+    monkeypatch.setattr(config, "gemini_paid_no_training_confirmed", False)
+    monkeypatch.setattr(config, "openai_no_training_confirmed", False)
+
+    def unexpected_transfer(*args, **kwargs):
+        raise AssertionError("A prompt left the application")
+
+    monkeypatch.setattr(workspace.httpx, "post", unexpected_transfer)
+    assert client.get("/api/settings").json()["providers"] == {"gemini": False, "openai": False}
+    for provider in ("gemini", "openai"):
+        response = client.post("/api/ai", json={"prompt": "Summarize inbox", "provider": provider, "use_workspace": True})
+        assert response.status_code == 503

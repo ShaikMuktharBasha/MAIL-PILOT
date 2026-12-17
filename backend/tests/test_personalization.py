@@ -5,6 +5,7 @@ from tests.conftest import register
 
 def test_bulk_ai_persists_reviewable_draft(client, monkeypatch):
     register(client)
+    monkeypatch.setattr(settings(), "gemini_paid_no_training_confirmed", True)
     monkeypatch.setattr(settings(), "gemini_api_key", "test-key")
     monkeypatch.setattr(personalization, "ai_text", lambda *_: "Hello, I am interested in this internship.")
     response = client.post("/api/campaigns", json={"name": "Internship", "subject": "Application",

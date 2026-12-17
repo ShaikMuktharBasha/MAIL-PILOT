@@ -57,7 +57,7 @@ export function PreferencePage({ kind }: { kind: "ai" | "sending" }) {
         { ...preferences, interval_seconds: Number(values.get("interval")), daily_limit: Number(values.get("limit")), notifications: values.has("notifications"), followup_days: String(values.get("followups") ?? "").split(",").map((day) => day.trim()).filter(Boolean).map(Number) }, "PUT"), "Preferences saved.");
     }}>
       {ai ? <><label>AI provider<select name="provider" defaultValue={result.data.preferences.ai_provider}><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
-        <div className="actions">{Object.entries(result.data.providers).map(([provider, ready]) => <span className="chip" key={provider}>{provider} · {ready ? "Configured" : "Server key required"}</span>)}</div></> :
+        <div className="actions">{Object.entries(result.data.providers).map(([provider, ready]) => <span className="chip" key={provider}>{provider} · {ready ? "Configured" : "Unavailable"}</span>)}</div></> :
         <><div className="form-grid">
           <label>Default interval (seconds)<input type="number" name="interval" min={15} max={86400} required defaultValue={result.data.preferences.interval_seconds} /></label>
           <label>Default daily limit<input type="number" name="limit" min={1} max={100} required defaultValue={result.data.preferences.daily_limit} /></label>
@@ -168,7 +168,7 @@ export function AssistantPage() {
         <label className="check"><input name="workspace" type="checkbox" /> Include recent mailbox and application data with the request</label>
         <div><Button type="submit" disabled={action.busy}><Sparkles size={16} /> {action.busy ? "Generating…" : "Generate"}</Button></div>
       </form><Feedback action={action} />{settings.data && !settings.data.providers[settings.data.preferences.ai_provider] &&
-        <p className="muted">Configure a server API key in <Link href="/workspace/settings/ai">AI Configuration</Link>.</p>}
+        <p className="muted">Check provider availability in <Link href="/workspace/settings/ai">AI Configuration</Link>.</p>}
       {output && <label>Editable result<textarea value={output} onChange={(event) => setOutput(event.target.value)} /></label>}
     </section><section className="card"><h2>Generation history</h2><QueryStatus pending={history.isPending} error={history.error} />
       {history.data && (history.data.length ? history.data.map((item) => <details key={item.id}><summary>{item.operation} · {item.provider} · {formatDate(item.created_at)}</summary><p className="prewrap">{item.output}</p></details>) : <Empty>No AI generations yet.</Empty>)}

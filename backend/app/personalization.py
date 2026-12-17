@@ -21,8 +21,8 @@ def enqueue(campaign_id: str, db: DB, user: CurrentUser):
     if campaign.status != "draft":
         raise HTTPException(409, "Only draft campaigns can be personalized")
     provider = user.preferences.get("ai_provider", "gemini")
-    if not getattr(settings(), provider + "_api_key", ""):
-        raise HTTPException(503, "Configure the selected AI provider before personalizing")
+    if not settings().ai_provider_ready(provider):
+        raise HTTPException(503, "Confirm the selected AI provider credentials and no-training settings before personalizing")
     rows = db.scalars(recipients_query(campaign).where(Recipient.status == "pending",
                       Recipient.reviewed_at.is_(None), Recipient.personalization.in_(["none", "failed"]))).all()
     for row in rows:

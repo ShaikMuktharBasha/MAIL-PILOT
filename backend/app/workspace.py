@@ -73,7 +73,7 @@ class FollowupApproval(BaseModel):
 def preferences(user: CurrentUser):
     config = settings()
     return {"preferences": {**Preferences().model_dump(), **user.preferences},
-            "providers": {"gemini": bool(config.gemini_api_key), "openai": bool(config.openai_api_key)},
+            "providers": {provider: config.ai_provider_ready(provider) for provider in ("gemini", "openai")},
             "sandbox": config.mail_sandbox}
 
 
@@ -103,18 +103,16 @@ def read_notification(notification_id: str, db: DB, user: CurrentUser):
 
 def ai_text(provider, prompt):
     config = settings()
+    if not config.ai_provider_ready(provider):
+        raise HTTPException(503, "This AI provider is unavailable until its credentials and no-training settings are confirmed.")
     try:
         if provider == "openai":
-            if not config.openai_api_key:
-                raise HTTPException(503, "OpenAI is unavailable. Configure OPENAI_API_KEY on the server.")
             response = httpx.post("https://api.openai.com/v1/chat/completions",
                                   headers={"Authorization": "Bearer " + config.openai_api_key},
-                                  json={"model": config.openai_model, "messages": prompt}, timeout=45)
+                                  json={"model": config.openai_model, "messages": prompt, "store": False}, timeout=45)
             response.raise_for_status()
             output = response.json()["choices"][0]["message"]["content"]
         else:
-            if not config.gemini_api_key:
-                raise HTTPException(503, "Gemini is unavailable. Configure GEMINI_API_KEY on the server.")
             response = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{config.gemini_model}:generateContent",
                                   headers={"x-goog-api-key": config.gemini_api_key},
                                   json={"systemInstruction": {"parts": [{"text": prompt[0]["content"]}]},

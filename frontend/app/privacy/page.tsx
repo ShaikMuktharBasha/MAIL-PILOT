@@ -31,7 +31,12 @@ export default function PrivacyPage() {
         <section>
           <h2>Service providers and AI requests</h2>
           <p>Render hosts the application and database. Google receives mailbox requests and supports sign-in. When you approve sending a message, its contents and attachments are sent through the selected mail provider to the recipients you specify.</p>
-          <p>If AI features are configured and you request assistance with a message or include workspace context, relevant message excerpts and workspace details can be sent to the selected AI provider, OpenAI or Google Gemini, to generate the requested response.</p>
+          <p>When you request AI assistance, MailPilot can send your prompt, relevant profile details, and the message, conversation, or workspace context you select to the configured provider. Campaign personalization can also send the draft and relevant contact details. MailPilot connects directly to the OpenAI API or the Google Gemini API. Each integration requires the operator to confirm no-training settings before use. The Gemini integration requires paid-service terms. MailPilot saves generated text in your workspace.</p>
+        </section>
+
+        <section>
+          <h2>Google Workspace data and Limited Use</h2>
+          <p>MailPilot’s use and transfer of raw and derived Google Workspace API data adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. MailPilot uses Gmail data to provide the mailbox features you request. MailPilot does not sell this data or use or transfer it to train or improve generalized AI or machine learning models.</p>
         </section>
 
         <section>
