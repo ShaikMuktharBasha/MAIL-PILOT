@@ -20,7 +20,7 @@ UNANSWERED = {"Applied", "Email Sent", "No Response"}
 
 
 class Preferences(BaseModel):
-    ai_provider: Literal["gemini", "openai"] = "gemini"
+    ai_provider: Literal["gemini", "openai", "groq"] = "gemini"
     default_resume: str = ""
     default_template: str = ""
     interval_seconds: int = Field(default=60, ge=15, le=86_400)
@@ -39,7 +39,7 @@ class Preferences(BaseModel):
 class AssistantData(BaseModel):
     prompt: str = Field(min_length=1, max_length=15_000)
     operation: Literal["assist", "generate", "rewrite", "summarize", "reply", "classify", "personalize"] = "assist"
-    provider: Literal["gemini", "openai"] | None = None
+    provider: Literal["gemini", "openai", "groq"] | None = None
     message_id: str | None = None
     recipient_id: str | None = None
     use_workspace: bool = False
@@ -73,7 +73,7 @@ class FollowupApproval(BaseModel):
 def preferences(user: CurrentUser):
     config = settings()
     return {"preferences": {**Preferences().model_dump(), **user.preferences},
-            "providers": {provider: config.ai_provider_ready(provider) for provider in ("gemini", "openai")},
+            "providers": {provider: config.ai_provider_ready(provider) for provider in ("gemini", "openai", "groq")},
             "sandbox": config.mail_sandbox}
 
 
@@ -106,10 +106,16 @@ def ai_text(provider, prompt):
     if not config.ai_provider_ready(provider):
         raise HTTPException(503, "This AI provider is unavailable until its credentials and no-training settings are confirmed.")
     try:
-        if provider == "openai":
-            response = httpx.post("https://api.openai.com/v1/chat/completions",
-                                  headers={"Authorization": "Bearer " + config.openai_api_key},
-                                  json={"model": config.openai_model, "messages": prompt, "store": False}, timeout=45)
+        if provider in ("openai", "groq"):
+            if provider == "groq":
+                url = "https://api.groq.com/openai/v1/chat/completions"
+                key = config.groq_api_key
+                payload = {"model": "llama-3.3-70b-versatile", "messages": prompt}
+            else:
+                url = "https://api.openai.com/v1/chat/completions"
+                key = config.openai_api_key
+                payload = {"model": config.openai_model, "messages": prompt, "store": False}
+            response = httpx.post(url, headers={"Authorization": "Bearer " + key}, json=payload, timeout=45)
             response.raise_for_status()
             output = response.json()["choices"][0]["message"]["content"]
         else:

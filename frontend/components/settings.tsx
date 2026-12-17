@@ -56,7 +56,7 @@ export function PreferencePage({ kind }: { kind: "ai" | "sending" }) {
       void action.run(() => send("/settings", ai ? { ...preferences, ai_provider: values.get("provider") } :
         { ...preferences, interval_seconds: Number(values.get("interval")), daily_limit: Number(values.get("limit")), notifications: values.has("notifications"), followup_days: String(values.get("followups") ?? "").split(",").map((day) => day.trim()).filter(Boolean).map(Number) }, "PUT"), "Preferences saved.");
     }}>
-      {ai ? <><label>AI provider<select name="provider" defaultValue={result.data.preferences.ai_provider}><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
+      {ai ? <><label>AI provider<select name="provider" defaultValue={result.data.preferences.ai_provider}><option value="groq">Groq · Llama 3.3</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
         <div className="actions">{Object.entries(result.data.providers).map(([provider, ready]) => <span className="chip" key={provider}>{provider} · {ready ? "Configured" : "Unavailable"}</span>)}</div></> :
         <><div className="form-grid">
           <label>Default interval (seconds)<input type="number" name="interval" min={15} max={86400} required defaultValue={result.data.preferences.interval_seconds} /></label>

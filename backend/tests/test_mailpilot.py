@@ -253,6 +253,8 @@ def test_api_keys_alone_do_not_enable_external_ai(client, monkeypatch):
     register(client)
     config = workspace.settings()
     monkeypatch.setattr(config, "gemini_api_key", "test-key")
+    monkeypatch.setattr(config, "groq_api_key", "test-key")
+    monkeypatch.setattr(config, "groq_no_training_confirmed", False)
     monkeypatch.setattr(config, "openai_api_key", "test-key")
     monkeypatch.setattr(config, "gemini_paid_no_training_confirmed", False)
     monkeypatch.setattr(config, "openai_no_training_confirmed", False)
@@ -261,7 +263,26 @@ def test_api_keys_alone_do_not_enable_external_ai(client, monkeypatch):
         raise AssertionError("A prompt left the application")
 
     monkeypatch.setattr(workspace.httpx, "post", unexpected_transfer)
-    assert client.get("/api/settings").json()["providers"] == {"gemini": False, "openai": False}
-    for provider in ("gemini", "openai"):
+    assert client.get("/api/settings").json()["providers"] == {"gemini": False, "openai": False, "groq": False}
+    for provider in ("gemini", "openai", "groq"):
         response = client.post("/api/ai", json={"prompt": "Summarize inbox", "provider": provider, "use_workspace": True})
         assert response.status_code == 503
+
+
+def test_groq_inference_uses_selected_model(client, monkeypatch):
+    register(client)
+    monkeypatch.setattr(workspace.settings(), "groq_api_key", "synthetic-key")
+    monkeypatch.setattr(workspace.settings(), "groq_no_training_confirmed", True)
+
+    def completion(url, *, headers, json, timeout):
+        assert url == "https://api.groq.com/openai/v1/chat/completions"
+        assert headers["Authorization"] == "Bearer synthetic-key"
+        assert json["model"] == "llama-3.3-70b-versatile"
+        assert "Hello" in json["messages"][1]["content"]
+        return workspace.httpx.Response(200, request=workspace.httpx.Request("POST", url),
+                                        json={"choices": [{"message": {"content": "Synthetic reply"}}]})
+
+    monkeypatch.setattr(workspace.httpx, "post", completion)
+    assert client.put("/api/settings", json={"ai_provider": "groq"}).status_code == 200
+    result = client.post("/api/ai", json={"prompt": "Hello"}).json()
+    assert (result["provider"], result["output"]) == ("groq", "Synthetic reply")

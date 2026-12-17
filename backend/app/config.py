@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     microsoft_client_id: str = ""
     microsoft_client_secret: str = ""
     microsoft_tenant_id: str = "common"
+    groq_api_key: str = ""
+    groq_no_training_confirmed: bool = False
     gemini_paid_no_training_confirmed: bool = False
     openai_no_training_confirmed: bool = False
     gemini_api_key: str = ""
@@ -51,6 +53,8 @@ class Settings(BaseSettings):
         return url
 
     def ai_provider_ready(self, provider: str) -> bool:
+        if provider == "groq":
+            return bool(self.groq_api_key and self.groq_no_training_confirmed)
         if provider == "gemini":
             return bool(self.gemini_api_key and self.gemini_paid_no_training_confirmed)
         return bool(provider == "openai" and self.openai_api_key and self.openai_no_training_confirmed)
