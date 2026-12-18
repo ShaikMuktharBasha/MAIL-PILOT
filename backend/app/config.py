@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     secret_key: str = ""
     frontend_url: str = "http://localhost:3000"
+    additional_frontend_url: str = ""
     backend_url: str = "http://127.0.0.1:8000"
     mail_sandbox: bool = True
     embedded_jobs: bool = False
@@ -58,6 +59,10 @@ class Settings(BaseSettings):
         if provider == "gemini":
             return bool(self.gemini_api_key and self.gemini_paid_no_training_confirmed)
         return bool(provider == "openai" and self.openai_api_key and self.openai_no_training_confirmed)
+
+    @property
+    def frontend_origins(self) -> tuple[str, ...]:
+        return tuple(url.rstrip("/") for url in (self.frontend_url, self.additional_frontend_url) if url)
 
     @property
     def production(self) -> bool:

@@ -40,7 +40,7 @@ for module in (auth, accounts, mail, library, campaigns, personalization, worksp
 async def request_security(request: Request, call_next):
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("origin")
-        if origin and origin.rstrip("/") != settings().frontend_url.rstrip("/"):
+        if origin and origin.rstrip("/") not in settings().frontend_origins:
             return JSONResponse({"detail": "Origin is not allowed"}, status_code=403)
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Cross-site request rejected"}, status_code=403)

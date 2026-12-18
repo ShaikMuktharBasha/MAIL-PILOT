@@ -43,13 +43,14 @@ def cipher():
     return Fernet(key)
 
 
-def oauth_config(provider):
+def oauth_config(provider, origin=None):
     config = settings()
-    root = config.frontend_url.rstrip("/")
+    primary = config.frontend_url.rstrip("/")
+    root = origin or primary
     if provider in {"gmail", "google"}:
         signin = provider == "google"
         callback = root + "/api/oauth/google/callback" if signin else (
-            config.google_redirect_uri or root + "/api/accounts/oauth/gmail/callback")
+            (config.google_redirect_uri if root == primary else "") or root + "/api/accounts/oauth/gmail/callback")
         return (config.google_client_id, config.google_client_secret,
                 "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token",
                 callback, GOOGLE_SCOPE if signin else GOOGLE_SCOPE + " " + GMAIL_SCOPE)
@@ -61,8 +62,8 @@ def oauth_config(provider):
     raise HTTPException(404, "Unknown provider")
 
 
-def authorization_url(provider, state, verifier):
-    client_id, secret, url, _, callback, scope = oauth_config(provider)
+def authorization_url(provider, state, verifier, origin=None):
+    client_id, secret, url, _, callback, scope = oauth_config(provider, origin)
     if not client_id or not secret:
         raise HTTPException(503, "This provider has not been configured")
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
@@ -95,8 +96,8 @@ def request(method, url, *, token=None, sending=False, client=None, **kwargs):
     return checked(response, sending=sending)
 
 
-def token_exchange(provider, **data):
-    client_id, secret, _, url, callback, scope = oauth_config(provider)
+def token_exchange(provider, *, origin=None, **data):
+    client_id, secret, _, url, callback, scope = oauth_config(provider, origin)
     data.update(client_id=client_id, client_secret=secret)
     if data.get("grant_type") == "authorization_code":
         data["redirect_uri"] = callback

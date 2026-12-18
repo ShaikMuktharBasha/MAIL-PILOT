@@ -13,6 +13,8 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      - key: ADDITIONAL_FRONTEND_URL
+        value: https://mailpilot.is-cool.dev
       - key: MAIL_SANDBOX
         value: "true"
       - key: EMBEDDED_JOBS

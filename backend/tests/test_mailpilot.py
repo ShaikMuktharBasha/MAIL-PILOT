@@ -286,3 +286,47 @@ def test_groq_inference_uses_selected_model(client, monkeypatch):
     assert client.put("/api/settings", json={"ai_provider": "groq"}).status_code == 200
     result = client.post("/api/ai", json={"prompt": "Hello"}).json()
     assert (result["provider"], result["output"]) == ("groq", "Synthetic reply")
+
+
+def test_google_oauth_keeps_each_mailpilot_address(client, monkeypatch):
+    from urllib.parse import parse_qs, urlparse
+
+    register(client)
+    config = settings()
+    old = "https://mailpilot-automation.onrender.com"
+    new = "https://mailpilot.is-cool.dev"
+    monkeypatch.setattr(config, "frontend_url", old)
+    monkeypatch.setattr(config, "additional_frontend_url", new)
+    monkeypatch.setattr(config, "google_client_id", "test-client")
+    monkeypatch.setattr(config, "google_client_secret", "test-secret")
+    monkeypatch.setattr(config, "google_redirect_uri", old + "/api/accounts/oauth/gmail/callback")
+    exchanged = []
+
+    def exchange(provider, *, origin, **data):
+        exchanged.append((provider, origin))
+        return {"access_token": "test-access", "refresh_token": "test-refresh"}
+
+    monkeypatch.setattr(accounts, "token_exchange", exchange)
+    monkeypatch.setattr(accounts, "account_identity", lambda *_: {
+        "email": "google-user@example.com", "email_verified": True, "sub": "test-google-subject",
+    })
+    assert client.post("/api/auth/login", headers={"Origin": new}, json={
+        "email": "candidate@example.com", "password": "an-example-password",
+    }).status_code == 200
+    for origin in (new, old):
+        headers = {"X-Forwarded-Host": urlparse(origin).netloc}
+        for provider, start, callback, destination in (
+            ("gmail", "/api/accounts/oauth/gmail", "/api/accounts/oauth/gmail/callback", "/workspace/settings/accounts"),
+            ("google", "/api/auth/google", "/api/oauth/google/callback", "/workspace/email"),
+        ):
+            begin = client.get(start, headers=headers, follow_redirects=False)
+            query = parse_qs(urlparse(begin.headers["location"]).query)
+            assert query["redirect_uri"] == [origin + callback]
+            params = {"state": query["state"][0], "code": "test-code"}
+            other = old if origin == new else new
+            assert client.get(callback, params=params, headers={"X-Forwarded-Host": urlparse(other).netloc},
+                              follow_redirects=False).status_code == 400
+            response = client.get(callback, params=params, headers=headers, follow_redirects=False)
+            assert response.status_code == 303, response.text
+            assert response.headers["location"] == origin + destination
+            assert exchanged[-1] == (provider, origin)

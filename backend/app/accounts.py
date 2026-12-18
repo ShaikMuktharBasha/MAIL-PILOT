@@ -1,6 +1,7 @@
 import json
 import secrets
 from functools import partial
+from urllib.parse import urlsplit
 
 from cryptography.fernet import InvalidToken
 from email_validator import EmailNotValidError, validate_email
@@ -105,10 +106,18 @@ def google_credential(payload: GoogleCredential, request: Request, response: Res
     return public_user(user)
 
 
-def oauth_start(provider, owner=None):
+def google_oauth_origin(request: Request) -> str:
+    # The frontend proxy passes the external hostname. Only configured origins
+    # can select a callback, and forwarded headers never supply the scheme.
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+    origins = settings().frontend_origins
+    return next((origin for origin in origins if urlsplit(origin).netloc.lower() == host.lower()), origins[0])
+
+
+def oauth_start(provider, origin, owner=None):
     state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
-    url = authorization_url(provider, state, verifier)
-    payload = cipher().encrypt(json.dumps({"provider": provider, "owner": owner,
+    url = authorization_url(provider, state, verifier, origin)
+    payload = cipher().encrypt(json.dumps({"provider": provider, "owner": owner, "origin": origin,
                                          "state": state, "verifier": verifier}).encode()).decode()
     response = RedirectResponse(url)
     response.set_cookie(OAUTH_COOKIE, payload, max_age=600, httponly=True,
@@ -125,6 +134,11 @@ def oauth_finish(provider, request, db, state, code):
         raise HTTPException(400, "Authorization session has expired") from None
     if payload["provider"] != provider or not secrets.compare_digest(payload["state"], state):
         raise HTTPException(400, "Authorization state is invalid")
+    primary = settings().frontend_origins[0]
+    origin = payload.get("origin", primary)
+    expected_origin = primary if provider == "outlook" else google_oauth_origin(request)
+    if origin != expected_origin:
+        raise HTTPException(400, "Authorization was started on another MailPilot address")
     user = None
     if provider != "google":
         user = current_user(db, request.cookies.get("mailpilot_session"))
@@ -132,14 +146,14 @@ def oauth_finish(provider, request, db, state, code):
             raise HTTPException(403, "Authorization does not match this workspace")
     try:
         token = token_exchange(provider, grant_type="authorization_code", code=code,
-                               code_verifier=payload["verifier"])
+                               code_verifier=payload["verifier"], origin=origin)
         identity = account_identity(provider, token["access_token"])
     except (ProviderError, KeyError):
         raise HTTPException(502, "The email provider could not complete authorization") from None
     if not identity.get("email") or (provider != "outlook" and identity.get("email_verified") is not True):
         raise HTTPException(422, "The provider did not return a verified email address")
     email = identity["email"].lower()
-    root = settings().frontend_url.rstrip("/")
+    root = origin
     if provider == "google":
         user = get_google_user(db, identity)
         response = RedirectResponse(root + "/workspace/email", status_code=303)
@@ -170,11 +184,11 @@ def oauth_finish(provider, request, db, state, code):
 
 
 @router.get("/auth/google")
-def google():
+def google(request: Request):
     config = settings()
     if not config.google_client_id or not config.google_client_secret or len(config.secret_key) < 32:
         return RedirectResponse(config.frontend_url.rstrip("/") + "/login?google=unconfigured", status_code=303)
-    return oauth_start("google")
+    return oauth_start("google", google_oauth_origin(request))
 
 
 @router.get("/oauth/google/callback")
@@ -194,10 +208,12 @@ def accounts(db: DB, user: CurrentUser):
 
 
 @router.get("/accounts/oauth/{provider}")
-def connect(provider: str, user: CurrentUser):
+def connect(provider: str, user: CurrentUser, request: Request):
     if provider not in {"gmail", "outlook"}:
         raise HTTPException(404, "Unknown mailbox provider")
-    return oauth_start(provider, user.id)
+    if provider == "outlook" and google_oauth_origin(request) != settings().frontend_origins[0]:
+        raise HTTPException(400, "Connect Outlook from the original MailPilot address")
+    return oauth_start(provider, google_oauth_origin(request), user.id)
 
 
 @router.get("/accounts/oauth/{provider}/callback")
