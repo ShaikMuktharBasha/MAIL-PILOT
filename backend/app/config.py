@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     )
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://mailpilot:mailpilot@localhost:5432/mailpilot"
+    database_maintenance: bool = False
     redis_url: str = "redis://localhost:6379/0"
     secret_key: str = ""
     frontend_url: str = "http://localhost:3000"

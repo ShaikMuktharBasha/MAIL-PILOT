@@ -19,7 +19,7 @@ async def lifespan(app):
     if config.production and (not config.database_url.startswith("postgresql")
                               or not (config.storage_bucket or config.storage_in_database)):
         raise RuntimeError("Production requires PostgreSQL and private document storage")
-    if config.embedded_jobs:
+    if config.embedded_jobs and not config.database_maintenance:
         stop = asyncio.Event()
         scheduler = asyncio.create_task(worker.run_embedded_scheduler(stop))
         try:
@@ -38,6 +38,10 @@ for module in (auth, accounts, mail, library, campaigns, personalization, worksp
 
 @app.middleware("http")
 async def request_security(request: Request, call_next):
+    if (settings().database_maintenance and request.url.path.startswith("/api/")
+            and request.url.path != "/api/health"):
+        return JSONResponse({"detail": "MailPilot is moving its database. Please retry shortly."},
+                            status_code=503, headers={"Retry-After": "120", "Cache-Control": "no-store"})
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("origin")
         if origin and origin.rstrip("/") not in settings().frontend_origins:

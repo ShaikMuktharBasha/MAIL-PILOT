@@ -23,6 +23,19 @@ def main():
 
     processes = []
     try:
+        target = env.pop("MIGRATION_TARGET_DATABASE_URL", "")
+        if env.pop("DATABASE_MIGRATION_RUN", "").lower() == "true":
+            source = env.get("DATABASE_URL", "")
+            if not source or not target:
+                raise RuntimeError("The database migration requires both source and destination URLs")
+            env["DATABASE_URL"] = target
+            migration = subprocess.run(
+                [sys.executable, "-m", "app.neon_migration"],
+                cwd=root / "backend", env={**env, "MIGRATION_SOURCE_DATABASE_URL": source},
+                check=False,
+            )
+            if migration.returncode or stop.is_set():
+                return migration.returncode
         migration = subprocess.Popen([sys.executable, "-m", "alembic", "upgrade", "head"],
                                      cwd=root / "backend", env=env)
         processes.append(migration)
