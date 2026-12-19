@@ -30,7 +30,7 @@ export default function PrivacyPage() {
 
         <section>
           <h2>Service providers and AI requests</h2>
-          <p>Render hosts the application and database. Google receives mailbox requests and supports sign-in. When you approve sending a message, its contents and attachments are sent through the selected mail provider to the recipients you specify.</p>
+          <p>Render hosts the application, and Neon hosts its PostgreSQL database. Google receives mailbox requests and supports sign-in. When you approve sending a message, its contents and attachments are sent through the selected mail provider to the recipients you specify.</p>
           <p>When you request AI assistance, MailPilot can send your prompt, relevant profile details, and the message, conversation, or workspace context you select to the configured provider. Campaign personalization can also send the draft and relevant contact details. MailPilot connects directly to the provider you select in AI Configuration. GroqCloud runs Meta’s Llama 3.3 70B Versatile model on Groq infrastructure. OpenAI and Google Gemini are also supported. Each integration requires the operator to confirm no-training settings before use. The Gemini integration requires paid-service terms. MailPilot saves generated text in your workspace.</p>
         </section>
 
