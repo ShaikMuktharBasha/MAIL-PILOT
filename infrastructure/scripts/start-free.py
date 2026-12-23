@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from threading import Event
 from time import monotonic
+from urllib.error import URLError
+from urllib.request import urlopen
 
 
 def main():
@@ -44,10 +46,28 @@ def main():
                 return 0
         if migration.returncode or stop.is_set():
             return migration.returncode
-        processes.append(subprocess.Popen(
+        backend = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000",
              "--no-access-log"], cwd=root / "backend", env=env,
-        ))
+        )
+        processes.append(backend)
+        ready_deadline = monotonic() + 45
+        while not stop.is_set():
+            status = backend.poll()
+            if status is not None:
+                return status or 1
+            try:
+                with urlopen("http://127.0.0.1:8000/api/health", timeout=2) as response:
+                    if response.status == 200:
+                        break
+            except (URLError, TimeoutError):
+                pass
+            if monotonic() >= ready_deadline:
+                print("MailPilot API did not pass its startup health check.", file=sys.stderr)
+                return 1
+            stop.wait(0.25)
+        if stop.is_set():
+            return 0
         processes.append(subprocess.Popen(["node", "server.js"], cwd=root / "frontend", env=env))
         while not stop.wait(0.25):
             for process in processes[1:]:
