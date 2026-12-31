@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Ellipsis, FileText, History, Mail, MessageSquare, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUp, Ellipsis, FileText, History, Mail, Maximize2, MessageSquare, Minus, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { api, formatDate, send } from "@/lib/api";
 import { useAction, useData, type Settings } from "@/lib/data";
 import { Feedback } from "./forms";
@@ -18,7 +18,7 @@ type ChatTurn = { id: string; prompt: string; reply: string; operation: string }
 type Chat = ChatSummary & { turns: ChatTurn[] };
 type ChatPage = { chats: ChatSummary[]; next_offset: number | null };
 type ChatManagement = { chat: ChatSummary; action: "rename" | "delete" };
-const chatPath = "/workspace/assistant";
+export const assistantPath = "/workspace/assistant";
 const chatsKey = ["assistant-chats"];
 
 const providers = {
@@ -35,12 +35,110 @@ const suggestions = [
 ];
 
 export function AssistantPage() {
-  const chatId = useSearchParams().get("chat");
+  const params = useSearchParams();
+  const chatId = params.get("chat");
+  return <>
+    <Heading title="AI Assistant" detail="Draft email, refine a reply, or summarize a conversation." />
+    {params.get("view") === "full" && <AssistantWorkspace chatId={chatId} onSelectChat={(id, replace) => {
+      const url = assistantPath + "?view=full" + (id ? "&chat=" + encodeURIComponent(id) : "");
+      if (replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
+    }} />}
+  </>;
+}
+
+export function AssistantBubble({ open, onOpenChange, userId }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  userId: string;
+}) {
+  const path = usePathname();
+  const params = useSearchParams();
+  const dedicated = path === assistantPath;
+  const routeChat = dedicated ? params.get("chat") : null;
+  const [activeChat, setActiveChat] = useState<string | null>(null);
+  const [used, setUsed] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const selectionKey = "mailpilot-assistant-chat:" + userId;
+  const chatId = routeChat ?? activeChat;
+
+  useEffect(() => {
+    try { setActiveChat(window.sessionStorage.getItem(selectionKey)); }
+    catch { setActiveChat(null); }
+  }, [selectionKey]);
+
+  useEffect(() => {
+    if (open) {
+      setUsed(true);
+      heading.current?.focus();
+    }
+  }, [open]);
+
+  if (dedicated && params.get("view") === "full") return null;
+
+  function close() {
+    onOpenChange(false);
+    launcher.current?.focus();
+  }
+
+  function selectChat(id: string | null, replace?: boolean) {
+    setActiveChat(id);
+    try {
+      if (id) window.sessionStorage.setItem(selectionKey, id);
+      else window.sessionStorage.removeItem(selectionKey);
+    } catch {
+      // The selected chat is still available while the widget is mounted.
+    }
+    if (dedicated && window.location.pathname === assistantPath) {
+      const url = assistantPath + (id ? "?chat=" + encodeURIComponent(id) : "");
+      if (replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
+    }
+  }
+
+  return <div className={styles.floating}>
+    {(open || used) && <section id="mailpilot-assistant-popup" className={styles.popup} hidden={!open}
+      role="dialog" aria-labelledby="assistant-popup-title" onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !(event.target as HTMLElement).closest("dialog[open]")) {
+          event.stopPropagation();
+          close();
+        }
+      }}>
+      <header className={styles.popupHeader}>
+        <h2 id="assistant-popup-title" tabIndex={-1} ref={heading}><Sparkles size={18} aria-hidden="true" /> AI Assistant</h2>
+        <div className={styles.popupActions}>
+          <Link href={assistantPath + "?view=full" + (chatId ? "&chat=" + encodeURIComponent(chatId) : "")}
+            className={styles.windowButton} aria-label="Expand assistant" title="Expand assistant" onClick={() => onOpenChange(false)}>
+            <Maximize2 size={16} aria-hidden="true" />
+          </Link>
+          <button type="button" className={styles.windowButton} aria-label="Minimize assistant" title="Minimize assistant" onClick={close}>
+            <Minus size={19} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+      <AssistantWorkspace compact chatId={chatId} onSelectChat={selectChat} />
+    </section>}
+    <button type="button" ref={launcher} className={styles.launcher} aria-expanded={open} aria-haspopup="dialog"
+      aria-controls={open || used ? "mailpilot-assistant-popup" : undefined}
+      aria-label={open ? "Minimize AI Assistant" : "Open AI Assistant"}
+      title={open ? "Minimize AI Assistant" : "Open AI Assistant"} onClick={open ? close : () => onOpenChange(true)}>
+      {open ? <X size={23} aria-hidden="true" /> : <MessageSquare size={25} aria-hidden="true" />}
+    </button>
+  </div>;
+}
+
+function AssistantWorkspace({ chatId, onSelectChat, compact = false }: {
+  chatId: string | null;
+  onSelectChat: (id: string | null, replace?: boolean) => void;
+  compact?: boolean;
+}) {
   const cache = useQueryClient();
   const [waiting, setWaiting] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
   const [openOptions, setOpenOptions] = useState<string | null>(null);
   const [management, setManagement] = useState<ChatManagement | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const chats = useInfiniteQuery({
     queryKey: chatsKey,
     queryFn: ({ pageParam }) => api<ChatPage>("/ai/chats?offset=" + pageParam),
@@ -52,8 +150,9 @@ export function AssistantPage() {
   function switchChat(id?: string) {
     if (waiting) return;
     setOpenOptions(null);
+    setShowHistory(false);
     if (!id) setDraftVersion((version) => version + 1);
-    window.history.pushState(null, "", id ? chatPath + "?chat=" + id : chatPath);
+    onSelectChat(id ?? null);
   }
 
   function chatChanged(id: string, renamed?: ChatSummary) {
@@ -62,9 +161,7 @@ export function AssistantPage() {
       cache.setQueryData<Chat>(detailKey, (current) => current && { ...current, title: renamed.title });
       void cache.invalidateQueries({ queryKey: detailKey });
     } else {
-      if (new URLSearchParams(window.location.search).get("chat") === id) {
-        window.history.replaceState(null, "", chatPath);
-      }
+      if (chatId === id) onSelectChat(null, true);
       cache.removeQueries({ queryKey: detailKey, exact: true });
       void cache.invalidateQueries({ queryKey: ["/ai"] });
     }
@@ -73,15 +170,22 @@ export function AssistantPage() {
   }
 
   return <>
-    <Heading title="AI Assistant" detail="Draft email, refine a reply, or summarize a conversation." />
-    <div className={styles.layout}>
-      <aside className={styles.sidebar} aria-label="Chat history">
-        <header className={styles.sidebarHeader}>
+    <div className={compact ? styles.compact : styles.layout}>
+      {compact && <div className={styles.compactToolbar}>
+        <Button variant="ghost" aria-expanded={showHistory} aria-controls="assistant-popup-history"
+          onClick={() => setShowHistory(!showHistory)}><History size={16} aria-hidden="true" /> Chat history</Button>
+        <Button variant="ghost" disabled={waiting} onClick={() => switchChat()}>
+          <Plus size={16} aria-hidden="true" /> New chat
+        </Button>
+      </div>}
+      <aside className={styles.sidebar} aria-label="Chat history" id={compact ? "assistant-popup-history" : undefined}
+        hidden={compact && !showHistory}>
+        {!compact && <header className={styles.sidebarHeader}>
           <h2><History size={16} aria-hidden="true" /> Chat history</h2>
           <Button variant="outline" disabled={waiting} onClick={() => switchChat()}>
             <Plus size={16} aria-hidden="true" /> New chat
           </Button>
-        </header>
+        </header>}
         <nav className={styles.chatList} aria-label="Saved conversations">
           <QueryStatus pending={chats.isPending} error={chats.error} retry={() => void chats.refetch()} />
           {chats.isSuccess && !saved.length && <small>Send a message to save your first chat.</small>}
@@ -108,7 +212,8 @@ export function AssistantPage() {
           {chats.hasNextPage && <Button variant="ghost" disabled={chats.isFetchingNextPage} onClick={() => void chats.fetchNextPage()}>Load older chats</Button>}
         </nav>
       </aside>
-      <ChatPanel key={chatId ?? "new-" + draftVersion} chatId={chatId} onWaiting={setWaiting} />
+      <ChatPanel key={chatId ?? "new-" + draftVersion} chatId={chatId} onWaiting={setWaiting} compact={compact}
+        onCreated={(id) => onSelectChat(id, true)} />
     </div>
     {management && <ChatManagementDialog management={management} onClose={() => setManagement(null)}
       onChanged={(renamed) => chatChanged(management.chat.id, renamed)} />}
@@ -159,8 +264,13 @@ function ChatManagementDialog({ management, onClose, onChanged }: {
   </dialog>;
 }
 
-function ChatPanel({ chatId, onWaiting }: { chatId: string | null; onWaiting: (waiting: boolean) => void }) {
-  const history = useData<Generation[]>("/ai");
+function ChatPanel({ chatId, onWaiting, onCreated, compact }: {
+  chatId: string | null;
+  onWaiting: (waiting: boolean) => void;
+  onCreated: (id: string) => void;
+  compact: boolean;
+}) {
+  const history = useData<Generation[]>("/ai", !compact);
   const settings = useData<Settings>("/settings");
   const cache = useQueryClient();
   const current = useData<Chat>("/ai/chats/" + chatId, Boolean(chatId));
@@ -227,9 +337,7 @@ function ChatPanel({ chatId, onWaiting }: { chatId: string | null; onWaiting: (w
     if (result) {
       retry.current = null;
       saveToCache(result);
-      if (!chatId && window.location.href === location) {
-        window.history.replaceState(null, "", chatPath + "?chat=" + result.id);
-      }
+      if (!chatId && window.location.href === location) onCreated(result.id);
     } else {
       setPrompt(request);
       if (chatId) void current.refetch();
@@ -341,7 +449,7 @@ function ChatPanel({ chatId, onWaiting }: { chatId: string | null; onWaiting: (w
           <span role="status" className={styles.status}>{copyStatus}</span>
         </form>
       </section>
-      <details className={styles.history}>
+      {!compact && <details className={styles.history}>
         <summary><History size={16} aria-hidden="true" /> Generation history</summary>
         <div className={styles.historyList}>
           <QueryStatus pending={history.isPending} error={history.error} retry={() => void history.refetch()} />
@@ -351,7 +459,7 @@ function ChatPanel({ chatId, onWaiting }: { chatId: string | null; onWaiting: (w
             <p>{item.output}</p>
           </details>)}
         </div>
-      </details>
+      </details>}
     </div>
   </>;
 }

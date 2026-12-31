@@ -8,6 +8,128 @@
   margin-inline: auto;
 }
 
+.floating {
+  --widget-inline: max(14px, env(safe-area-inset-right));
+  --widget-bottom: max(14px, env(safe-area-inset-bottom));
+  position: fixed;
+  right: var(--widget-inline);
+  bottom: var(--widget-bottom);
+  z-index: 12;
+}
+
+.launcher {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-inline-start: auto;
+  border: 1px solid #91b96a;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--forest);
+  box-shadow: 0 8px 26px #142f2945;
+  cursor: pointer;
+}
+
+.launcher:hover { background: #e3fac6; }
+
+.popup {
+  position: absolute;
+  right: 0;
+  bottom: 66px;
+  display: flex;
+  flex-direction: column;
+  width: min(416px, calc(100vw - var(--widget-inline) - 12px));
+  height: min(620px, calc(100dvh - var(--widget-bottom) - 76px));
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow: 0 18px 54px #101e1a38;
+}
+
+.popup[hidden] { display: none; }
+
+.popupHeader, .popupActions, .popupHeader h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popupHeader {
+  justify-content: space-between;
+  padding: 8px 11px 8px 14px;
+  color: #f2f8f0;
+  background: var(--forest);
+}
+
+.popupHeader h2 { gap: 9px; }
+.popupHeader h2:focus-visible { outline-color: var(--mint); }
+.popupHeader h2 svg { color: var(--mint); }
+
+.windowButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.windowButton:hover { background: #ffffff24; }
+.windowButton:focus-visible { outline-color: var(--mint); }
+
+.compact {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.compactToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.compact .sidebar {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.compact .chatList { max-height: min(150px, 21dvh); }
+
+.compact .chatColumn, .compact .chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.compact .header { padding: 6px 12px; }
+.compact .identity .icon-box { display: none; }
+.compact .transcript { min-height: 0; max-height: none; padding: 12px; }
+.compact .welcome { gap: 7px; }
+.compact .welcome h2 { font-size: 19px; }
+.compact .suggestions { gap: 5px; }
+.compact .suggestions button { min-height: 32px; padding: 4px 8px; white-space: normal; }
+.compact .composer { padding: 9px 12px; gap: 6px; max-height: 55%; overflow-y: auto; }
+.compact .controls { gap: 6px; }
+.compact .controls label { flex: 1 1 112px; }
+.compact .controls select { min-height: 32px; padding: 4px 6px; }
+.compact .input textarea { min-height: 45px; }
+.compact .composer :global(.check) { font-size: 12px; }
+
 .chatColumn {
   display: grid;
   gap: 16px;

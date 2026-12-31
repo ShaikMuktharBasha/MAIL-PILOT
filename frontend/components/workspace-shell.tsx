@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ChevronRight, Menu, Moon, PanelLeft, Search, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type User } from "@/lib/api";
 import { areaFor, destinations, sharedNavigation, titleFor, workspaceAreas, workspacePath } from "@/lib/navigation";
 import { Brand } from "./brand";
+import { AssistantBubble, assistantPath } from "./assistant";
 import { Button } from "./ui/button";
 
 type Notice = { id: string; title: string; body: string; read: boolean };
@@ -18,6 +19,7 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
   const area = areaFor(slug);
   const navigation = area ? [area, ...sharedNavigation] : sharedNavigation;
   const router = useRouter();
+  const fullAssistant = useSearchParams().get("view") === "full";
   const client = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -25,6 +27,7 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const [menuError, setMenuError] = useState("");
   const [query, setQuery] = useState("");
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const command = useRef<HTMLDialogElement>(null);
   const notifications = useQuery({ queryKey: ["/notifications"], queryFn: () => api<Notice[]>("/notifications"), enabled: menu === "notifications" && user.preferences.notifications !== false });
   useEffect(() => {
@@ -41,6 +44,9 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
+  useEffect(() => {
+    if (path === assistantPath) setAssistantOpen(!fullAssistant);
+  }, [path, fullAssistant]);
 
   function toggleTheme() {
     const mode = dark ? "light" : "dark";
@@ -65,7 +71,14 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
       <nav aria-label="Workspace navigation">{navigation.map((group) => <section key={group.name}>
         <h2>{group.name}</h2>
         {group.links.map(({ slug: itemSlug, title, icon: Icon }) => <Link
-          key={itemSlug} href={workspacePath(itemSlug)} title={title} onClick={() => { setMobile(false); setMenu(null); }}
+          key={itemSlug} href={workspacePath(itemSlug)} title={title} onClick={(event) => {
+            setMobile(false);
+            setMenu(null);
+            if (itemSlug === "assistant" && !fullAssistant && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+              event.preventDefault();
+              setAssistantOpen(true);
+            }
+          }}
           aria-current={slug === itemSlug ? "page" : undefined} className={"nav-link" + (slug === itemSlug ? " active" : "")}>
           <Icon size={15} /><span className="nav-text">{title}</span>
         </Link>)}
@@ -104,5 +117,6 @@ export function WorkspaceShell({ children, user }: { children: ReactNode; user: 
         <Link className="nav-link" href={workspacePath(destination)} key={destination} onClick={() => { command.current?.close(); setQuery(""); }}><Icon size={15} />{title}</Link>)}</div>
       <Button variant="ghost" onClick={() => command.current?.close()}>Close</Button>
     </dialog>
+    <AssistantBubble open={assistantOpen} onOpenChange={setAssistantOpen} userId={user.id} />
   </div>;
 }
