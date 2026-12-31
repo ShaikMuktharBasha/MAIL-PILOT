@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     microsoft_client_secret: str = ""
     microsoft_tenant_id: str = "common"
     groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
     groq_no_training_confirmed: bool = False
     gemini_paid_no_training_confirmed: bool = False
     openai_no_training_confirmed: bool = False

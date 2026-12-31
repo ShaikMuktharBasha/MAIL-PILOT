@@ -109,7 +109,7 @@ def ai_text(provider, prompt):
     if not config.ai_provider_ready(provider):
         if provider == "openclaw":
             raise HTTPException(503, "Configure the local OpenClaw Gateway to use this option.")
-        raise HTTPException(503, "This AI provider is unavailable until its credentials and no-training settings are confirmed.")
+        raise HTTPException(503, "The selected AI provider is unavailable. Check AI Configuration for a ready provider.")
     try:
         if provider == "openclaw":
             response = httpx.post(
@@ -128,7 +128,7 @@ def ai_text(provider, prompt):
             if provider == "groq":
                 url = "https://api.groq.com/openai/v1/chat/completions"
                 key = config.groq_api_key
-                payload = {"model": "llama-3.3-70b-versatile", "messages": prompt}
+                payload = {"model": config.groq_model, "messages": prompt}
             else:
                 url = "https://api.openai.com/v1/chat/completions"
                 key = config.openai_api_key

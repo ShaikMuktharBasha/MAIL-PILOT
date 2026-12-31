@@ -277,7 +277,7 @@ def test_groq_inference_uses_selected_model(client, monkeypatch):
     def completion(url, *, headers, json, timeout):
         assert url == "https://api.groq.com/openai/v1/chat/completions"
         assert headers["Authorization"] == "Bearer synthetic-key"
-        assert json["model"] == "llama-3.3-70b-versatile"
+        assert json["model"] == "openai/gpt-oss-120b"
         assert "Hello" in json["messages"][1]["content"]
         return workspace.httpx.Response(200, request=workspace.httpx.Request("POST", url),
                                         json={"choices": [{"message": {"content": "Synthetic reply"}}]})

@@ -10,6 +10,13 @@ import { Feedback, Fields, Table } from "./forms";
 import { Button } from "./ui/button";
 import { Empty, Heading, QueryStatus } from "./states";
 
+const aiProviders = {
+  groq: "Groq",
+  gemini: "Google Gemini",
+  openai: "OpenAI",
+  openclaw: "OpenClaw (local gateway)",
+};
+
 export function ConnectedAccounts() {
   const result = useData<Accounts>("/accounts");
   const action = useAction();
@@ -56,7 +63,7 @@ export function PreferencePage({ kind }: { kind: "ai" | "sending" }) {
       void action.run(() => send("/settings", ai ? { ...preferences, ai_provider: values.get("provider") } :
         { ...preferences, interval_seconds: Number(values.get("interval")), daily_limit: Number(values.get("limit")), notifications: values.has("notifications"), followup_days: String(values.get("followups") ?? "").split(",").map((day) => day.trim()).filter(Boolean).map(Number) }, "PUT"), "Preferences saved.");
     }}>
-      {ai ? <><label>AI provider<select name="provider" defaultValue={result.data.preferences.ai_provider}><option value="groq">Groq · Llama 3.3</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
+      {ai ? <><label>AI provider<select name="provider" defaultValue={result.data.preferences.ai_provider}><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
         <div className="actions">{Object.entries(result.data.providers).filter(([provider]) => provider !== "openclaw").map(([provider, ready]) => <span className="chip" key={provider}>{provider} · {ready ? "Configured" : "Unavailable"}</span>)}</div></> :
         <><div className="form-grid">
           <label>Default interval (seconds)<input type="number" name="interval" min={15} max={86400} required defaultValue={result.data.preferences.interval_seconds} /></label>
@@ -155,32 +162,40 @@ export function AssistantPage() {
   const action = useAction();
   const [prompt, setPrompt] = useState("");
   const [output, setOutput] = useState("");
-  const [useOpenClaw, setUseOpenClaw] = useState(false);
-  const openClawSelected = useOpenClaw && settings.data?.providers.openclaw === true;
+  const [providerChoice, setProviderChoice] = useState("");
+  const readyProviders = Object.entries(aiProviders).filter(([id]) => settings.data?.providers[id]);
+  const defaultProvider = settings.data?.preferences.ai_provider ?? "";
+  const provider = providerChoice || (settings.data?.providers[defaultProvider] ? defaultProvider : "");
+  const ready = Boolean(provider && settings.data?.providers[provider]);
+  const openClawSelected = provider === "openclaw";
   return <><Heading title="AI Assistant" detail="Draft emails, summarize conversations, and review application activity." />
     <div className="grid-two"><section className="card"><h2>Ask MailPilot</h2>
       <form onSubmit={async (event) => {
         event.preventDefault();
+        if (!ready) return;
         const data = new FormData(event.currentTarget);
         const result = await action.run(() => send<Generation>("/ai", {
           prompt,
           operation: data.get("operation"),
-          provider: openClawSelected ? "openclaw" : undefined,
+          provider,
           use_workspace: !openClawSelected && data.has("workspace"),
         }));
         if (result) setOutput(result.output);
       }}><label>Request<textarea required maxLength={15000} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Write a professional follow-up for a software internship." /></label>
         <label>Action<select name="operation"><option value="assist">Ask a question</option><option value="generate">Draft email</option>
           <option value="rewrite">Rewrite</option><option value="summarize">Summarize</option><option value="classify">Classify</option></select></label>
-        {settings.data?.providers.openclaw && <label>Provider<select value={useOpenClaw ? "openclaw" : "default"} onChange={(event) => setUseOpenClaw(event.target.value === "openclaw")}>
-          <option value="default">Workspace default</option><option value="openclaw">OpenClaw (local gateway)</option>
+        {readyProviders.length > 0 && <label>Provider<select required value={ready ? provider : ""} onChange={(event) => setProviderChoice(event.target.value)}>
+          <option value="" disabled>Choose a configured provider</option>
+          {readyProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
         </select></label>}
         {openClawSelected
           ? <p className="muted">OpenClaw receives only what you type here. Leave out synced email and other private data.</p>
           : <label className="check"><input name="workspace" type="checkbox" /> Include recent mailbox and application data with the request</label>}
-        <div><Button type="submit" disabled={action.busy}><Sparkles size={16} /> {action.busy ? "Generating…" : "Generate"}</Button></div>
-      </form><Feedback action={action} />{!openClawSelected && settings.data && !settings.data.providers[settings.data.preferences.ai_provider] &&
-        <p className="muted">Check provider availability in <Link href="/workspace/settings/ai">AI Configuration</Link>.</p>}
+        <div><Button type="submit" disabled={action.busy || !ready}><Sparkles size={16} /> {action.busy ? "Generating…" : "Generate"}</Button></div>
+      </form><Feedback action={action} />
+      <QueryStatus pending={settings.isPending} error={settings.error} retry={() => void settings.refetch()} />
+      {settings.data && readyProviders.length === 0 &&
+        <p className="muted">AI generation needs a provider configured by the server operator. View <Link href="/workspace/settings/ai">AI Configuration</Link>.</p>}
       {output && <label>Editable result<textarea value={output} onChange={(event) => setOutput(event.target.value)} /></label>}
     </section><section className="card"><h2>Generation history</h2><QueryStatus pending={history.isPending} error={history.error} />
       {history.data && (history.data.length ? history.data.map((item) => <details key={item.id}><summary>{item.operation} · {item.provider} · {formatDate(item.created_at)}</summary><p className="prewrap">{item.output}</p></details>) : <Empty>No AI generations yet.</Empty>)}
