@@ -5,7 +5,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .auth import CurrentUser, limit_request
@@ -58,6 +58,10 @@ class SavedChatPrompt(ChatPrompt):
 class ChatReplyEdit(BaseModel):
     revision: int = Field(ge=1)
     reply: str = Field(min_length=1, max_length=50_000)
+
+
+class ChatRename(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
 
 
 class AssistantData(ChatPrompt):
@@ -267,6 +271,30 @@ def list_chats(db: DB, user: CurrentUser, offset: int = Query(0, ge=0)):
 @router.get("/ai/chats/{chat_id}")
 def get_chat(chat_id: UUID, db: DB, user: CurrentUser):
     return chat_detail(db, owned(db, AssistantChat, user.id, str(chat_id)))
+
+
+@router.patch("/ai/chats/{chat_id}")
+def rename_chat(chat_id: UUID, payload: ChatRename, db: DB, user: CurrentUser):
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(422, "Enter a chat name")
+    chat = owned(db, AssistantChat, user.id, str(chat_id), lock=True)
+    chat.title = title
+    db.commit()
+    return serialize(chat)
+
+
+@router.delete("/ai/chats/{chat_id}", status_code=204)
+def delete_chat(chat_id: UUID, db: DB, user: CurrentUser):
+    chat = owned(db, AssistantChat, user.id, str(chat_id), lock=True)
+    advance_chat(db, chat, chat.revision)
+    turns = AssistantChatTurn.chat_id == chat.id
+    generation_ids = select(AssistantChatTurn.generation_id).where(turns)
+    db.execute(delete(Generation).where(Generation.id.in_(generation_ids), Generation.user_id == user.id)
+               .execution_options(synchronize_session=False))
+    db.execute(delete(AssistantChatTurn).where(turns))
+    db.delete(chat)
+    db.commit()
 
 
 def advance_chat(db, chat, revision):

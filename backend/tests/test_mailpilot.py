@@ -383,6 +383,42 @@ def test_saved_chat_reopens_edits_and_continues(client, monkeypatch):
     assert client.get(chat_path).json() == continued
 
 
+def test_rename_and_delete_saved_chat(client, monkeypatch):
+    register(client)
+    monkeypatch.setattr(workspace, "ai_text", lambda _provider, messages: messages[-1]["content"])
+    earlier = client.post("/api/ai", json={"prompt": "Standalone draft"}).json()
+    chat_path = "/api/ai/chats/" + str(uuid4())
+    other_path = "/api/ai/chats/" + str(uuid4())
+    payload = {"request_id": str(uuid4()), "revision": 0, "prompt": "First chat prompt", "provider": "groq"}
+    chat = client.post(chat_path + "/turns", json=payload).json()
+    second = client.post(other_path + "/turns", json={
+        **payload, "request_id": str(uuid4()), "prompt": "Another chat",
+    }).json()
+    assert client.patch(chat_path, json={"title": "  "}).status_code == 422
+    renamed = client.patch(chat_path, json={"title": "  Renamed chat  "})
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Renamed chat"
+    assert client.get(chat_path).json() == {**chat, "title": "Renamed chat"}
+    assert any(row["title"] == "Renamed chat" for row in client.get("/api/ai/chats").json()["chats"])
+
+    with TestClient(app) as other:
+        register(other, "Other Candidate", "other@example.com")
+        assert other.patch(chat_path, json={"title": "Other user"}).status_code == 404
+        assert other.delete(chat_path).status_code == 404
+
+    assert client.delete(chat_path).status_code == 204
+    assert client.get(chat_path).status_code == 404
+    assert client.get(other_path).json() == second
+    assert [row["id"] for row in client.get("/api/ai/chats").json()["chats"]] == [second["id"]]
+    history = client.get("/api/ai").json()
+    assert len(history) == 2
+    assert earlier["id"] in {row["id"] for row in history}
+    assert all("First chat prompt" not in row["output"] for row in history)
+    assert client.post(chat_path + "/turns", json={
+        **payload, "request_id": str(uuid4()), "revision": 1,
+    }).status_code == 404
+
+
 def test_google_oauth_keeps_each_mailpilot_address(client, monkeypatch):
     from urllib.parse import parse_qs, urlparse
 

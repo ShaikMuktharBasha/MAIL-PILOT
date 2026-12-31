@@ -44,6 +44,27 @@
 
 .chatList > small { padding: 6px; }
 
+.chatRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.chatOptions {
+  min-width: 36px;
+  padding-inline: 6px;
+}
+
+.chatActions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 4px 5px;
+}
+
 .chatLink {
   display: flex;
   align-items: center;
@@ -66,6 +87,37 @@
 
 .savedProvider { align-self: end; padding: 8px 0; }
 .identity strong { overflow-wrap: anywhere; }
+
+.managementDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 14px 40px var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.managementDialog::backdrop { background: #07120e80; }
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+}
+
+.managementDialog .deleteButton {
+  background: #a42c39;
+  color: #fff;
+}
+
+.managementDialog .deleteButton:hover:not(:disabled) { background: #892632; }
 
 .chat {
   display: flex;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, FileText, History, Mail, MessageSquare, Plus, Sparkles } from "lucide-react";
+import { ArrowUp, Ellipsis, FileText, History, Mail, MessageSquare, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api, formatDate, send } from "@/lib/api";
 import { useAction, useData, type Settings } from "@/lib/data";
 import { Feedback } from "./forms";
@@ -17,6 +17,7 @@ type ChatSummary = { id: string; title: string; provider: string; use_workspace:
 type ChatTurn = { id: string; prompt: string; reply: string; operation: string };
 type Chat = ChatSummary & { turns: ChatTurn[] };
 type ChatPage = { chats: ChatSummary[]; next_offset: number | null };
+type ChatManagement = { chat: ChatSummary; action: "rename" | "delete" };
 const chatPath = "/workspace/assistant";
 const chatsKey = ["assistant-chats"];
 
@@ -35,8 +36,11 @@ const suggestions = [
 
 export function AssistantPage() {
   const chatId = useSearchParams().get("chat");
+  const cache = useQueryClient();
   const [waiting, setWaiting] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
+  const [openOptions, setOpenOptions] = useState<string | null>(null);
+  const [management, setManagement] = useState<ChatManagement | null>(null);
   const chats = useInfiniteQuery({
     queryKey: chatsKey,
     queryFn: ({ pageParam }) => api<ChatPage>("/ai/chats?offset=" + pageParam),
@@ -47,8 +51,25 @@ export function AssistantPage() {
 
   function switchChat(id?: string) {
     if (waiting) return;
+    setOpenOptions(null);
     if (!id) setDraftVersion((version) => version + 1);
     window.history.pushState(null, "", id ? chatPath + "?chat=" + id : chatPath);
+  }
+
+  function chatChanged(id: string, renamed?: ChatSummary) {
+    const detailKey = ["/ai/chats/" + id];
+    if (renamed) {
+      cache.setQueryData<Chat>(detailKey, (current) => current && { ...current, title: renamed.title });
+      void cache.invalidateQueries({ queryKey: detailKey });
+    } else {
+      if (new URLSearchParams(window.location.search).get("chat") === id) {
+        window.history.replaceState(null, "", chatPath);
+      }
+      cache.removeQueries({ queryKey: detailKey, exact: true });
+      void cache.invalidateQueries({ queryKey: ["/ai"] });
+    }
+    void cache.invalidateQueries({ queryKey: chatsKey });
+    setManagement(null);
   }
 
   return <>
@@ -64,17 +85,78 @@ export function AssistantPage() {
         <nav className={styles.chatList} aria-label="Saved conversations">
           <QueryStatus pending={chats.isPending} error={chats.error} retry={() => void chats.refetch()} />
           {chats.isSuccess && !saved.length && <small>Send a message to save your first chat.</small>}
-          {saved.map((chat) => <button className={styles.chatLink} key={chat.id} type="button"
-            aria-current={chatId === chat.id ? "page" : undefined} disabled={waiting} onClick={() => switchChat(chat.id)}>
-            <MessageSquare size={15} aria-hidden="true" />
-            <span><strong>{chat.title}</strong><small>{formatDate(chat.updated_at)}</small></span>
-          </button>)}
+          {saved.map((chat) => <div className={styles.chatRow} key={chat.id}>
+            <button className={styles.chatLink} type="button" aria-current={chatId === chat.id ? "page" : undefined}
+              disabled={waiting} onClick={() => switchChat(chat.id)}>
+              <MessageSquare size={15} aria-hidden="true" />
+              <span><strong>{chat.title}</strong><small>{formatDate(chat.updated_at)}</small></span>
+            </button>
+            <Button variant="ghost" className={styles.chatOptions} aria-label={"Options for " + chat.title}
+              aria-expanded={openOptions === chat.id} disabled={waiting}
+              onClick={() => setOpenOptions(openOptions === chat.id ? null : chat.id)}>
+              <Ellipsis size={18} aria-hidden="true" />
+            </Button>
+            {openOptions === chat.id && <div className={styles.chatActions}>
+              <Button variant="ghost" disabled={waiting} onClick={() => { setOpenOptions(null); setManagement({ chat, action: "rename" }); }}>
+                <Pencil size={14} aria-hidden="true" /> Rename
+              </Button>
+              <Button variant="ghost" disabled={waiting} onClick={() => { setOpenOptions(null); setManagement({ chat, action: "delete" }); }}>
+                <Trash2 size={14} aria-hidden="true" /> Delete
+              </Button>
+            </div>}
+          </div>)}
           {chats.hasNextPage && <Button variant="ghost" disabled={chats.isFetchingNextPage} onClick={() => void chats.fetchNextPage()}>Load older chats</Button>}
         </nav>
       </aside>
       <ChatPanel key={chatId ?? "new-" + draftVersion} chatId={chatId} onWaiting={setWaiting} />
     </div>
+    {management && <ChatManagementDialog management={management} onClose={() => setManagement(null)}
+      onChanged={(renamed) => chatChanged(management.chat.id, renamed)} />}
   </>;
+}
+
+function ChatManagementDialog({ management, onClose, onChanged }: {
+  management: ChatManagement;
+  onClose: () => void;
+  onChanged: (renamed?: ChatSummary) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [title, setTitle] = useState(management.chat.title);
+  const action = useAction();
+  const renaming = management.action === "rename";
+  const heading = renaming ? "Rename chat" : "Delete chat";
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (action.busy || (renaming && !title.trim())) return;
+    const path = "/ai/chats/" + management.chat.id;
+    const result = await action.run(async () => {
+      if (renaming) return { renamed: await send<ChatSummary>(path, { title: title.trim() }, "PATCH") };
+      await api(path, { method: "DELETE" });
+      return {};
+    }, "", false);
+    if (result) onChanged(result.renamed);
+  }
+
+  return <dialog className={styles.managementDialog} ref={dialog} aria-label={heading} onClose={onClose}
+    onCancel={(event) => { if (action.busy) event.preventDefault(); }}>
+    <form onSubmit={(event) => void submit(event)}>
+      <h2>{heading}</h2>
+      {renaming ? <label>Chat name<input autoFocus required maxLength={100} value={title}
+        onChange={(event) => setTitle(event.target.value)} /></label>
+        : <p>Delete <strong>{management.chat.title}</strong> and all its messages? This cannot be undone.</p>}
+      <Feedback action={action} />
+      <div className={styles.dialogActions}>
+        <Button variant="outline" autoFocus={!renaming} disabled={action.busy} onClick={() => dialog.current?.close()}>Cancel</Button>
+        <Button type="submit" className={renaming ? undefined : styles.deleteButton}
+          disabled={action.busy || (renaming && !title.trim())}>{renaming ? "Save name" : "Delete chat"}</Button>
+      </div>
+    </form>
+  </dialog>;
 }
 
 function ChatPanel({ chatId, onWaiting }: { chatId: string | null; onWaiting: (waiting: boolean) => void }) {
