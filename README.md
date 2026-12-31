@@ -23,6 +23,13 @@ start-worker.bat beat
 
 The Windows worker uses the solo pool. Compose is the supported option for a closer production environment.
 
+## Use OpenClaw for local drafts
+
+1. [Install OpenClaw](https://docs.openclaw.ai/install) and onboard a dedicated local Gateway with a working model. An [Ollama model](https://docs.openclaw.ai/providers/ollama) can run on your own hardware without a paid model API.
+2. In that Gateway's configuration, set `gateway.bind` to `"loopback"`, `gateway.auth.mode` to `"token"`, and `gateway.http.endpoints.chatCompletions.enabled` to `true`. Set `tools.deny` to `["*"]` and keep the dedicated Gateway free of connected accounts and third-party skills. [Gateway API documentation](https://docs.openclaw.ai/gateway/openai-http-api)
+3. Run MailPilot's backend natively on the same machine. In MailPilot's local `.env`, set `OPENCLAW_GATEWAY_TOKEN` to the Gateway's token. Set `OPENCLAW_GATEWAY_PORT` if the Gateway uses a port other than `18789`, then restart the backend.
+4. Open MailPilot's **AI Assistant**, choose **OpenClaw (local gateway)**, and generate a draft from a prompt. MailPilot sends the text you enter and saves the generated result in your history. Use your own example text and keep synced Gmail content out of the prompt.
+
 ## Verify
 
 ```powershell

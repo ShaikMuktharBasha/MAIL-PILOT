@@ -288,6 +288,42 @@ def test_groq_inference_uses_selected_model(client, monkeypatch):
     assert (result["provider"], result["output"]) == ("groq", "Synthetic reply")
 
 
+def test_openclaw_drafts_receive_only_the_prompt(client, monkeypatch):
+    register(client)
+    config = settings()
+    monkeypatch.setattr(config, "openclaw_gateway_token", "test-gateway-token")
+    requests = []
+
+    def completion(url, *, headers, json, timeout, trust_env):
+        requests.append(json)
+        assert trust_env is False
+        assert url == f"http://127.0.0.1:{config.openclaw_gateway_port}/v1/chat/completions"
+        assert headers["Authorization"] == "Bearer test-gateway-token"
+        return workspace.httpx.Response(200, request=workspace.httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": "Example draft"}}],
+        })
+
+    monkeypatch.setattr(workspace.httpx, "post", completion)
+    assert client.get("/api/settings").json()["providers"]["openclaw"] is True
+    payload = {"prompt": "Write a thank-you note.", "operation": "generate", "provider": "openclaw"}
+    for context in ({"use_workspace": True}, {"message_id": "message"}, {"recipient_id": "recipient"}):
+        assert client.post("/api/ai", json={**payload, **context}).status_code == 422
+    assert not requests
+
+    response = client.post("/api/ai", json=payload)
+    assert response.status_code == 200
+    assert response.json()["output"] == "Example draft"
+    assert client.get("/api/ai").json()[0]["provider"] == "openclaw"
+    assert requests[0]["model"] == "openclaw/default"
+    assert requests[0]["messages"][1] == {"role": "user", "content": "generate: Write a thank-you note."}
+    assert "Taylor Candidate" not in str(requests[0])
+
+    monkeypatch.setattr(config, "app_env", "production")
+    assert "openclaw" not in client.get("/api/settings").json()["providers"]
+    assert client.post("/api/ai", json=payload).status_code == 503
+    assert len(requests) == 1
+
+
 def test_google_oauth_keeps_each_mailpilot_address(client, monkeypatch):
     from urllib.parse import parse_qs, urlparse
 

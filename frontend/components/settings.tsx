@@ -57,7 +57,7 @@ export function PreferencePage({ kind }: { kind: "ai" | "sending" }) {
         { ...preferences, interval_seconds: Number(values.get("interval")), daily_limit: Number(values.get("limit")), notifications: values.has("notifications"), followup_days: String(values.get("followups") ?? "").split(",").map((day) => day.trim()).filter(Boolean).map(Number) }, "PUT"), "Preferences saved.");
     }}>
       {ai ? <><label>AI provider<select name="provider" defaultValue={result.data.preferences.ai_provider}><option value="groq">Groq · Llama 3.3</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
-        <div className="actions">{Object.entries(result.data.providers).map(([provider, ready]) => <span className="chip" key={provider}>{provider} · {ready ? "Configured" : "Unavailable"}</span>)}</div></> :
+        <div className="actions">{Object.entries(result.data.providers).filter(([provider]) => provider !== "openclaw").map(([provider, ready]) => <span className="chip" key={provider}>{provider} · {ready ? "Configured" : "Unavailable"}</span>)}</div></> :
         <><div className="form-grid">
           <label>Default interval (seconds)<input type="number" name="interval" min={15} max={86400} required defaultValue={result.data.preferences.interval_seconds} /></label>
           <label>Default daily limit<input type="number" name="limit" min={1} max={100} required defaultValue={result.data.preferences.daily_limit} /></label>
@@ -155,19 +155,31 @@ export function AssistantPage() {
   const action = useAction();
   const [prompt, setPrompt] = useState("");
   const [output, setOutput] = useState("");
+  const [useOpenClaw, setUseOpenClaw] = useState(false);
+  const openClawSelected = useOpenClaw && settings.data?.providers.openclaw === true;
   return <><Heading title="AI Assistant" detail="Draft emails, summarize conversations, and review application activity." />
     <div className="grid-two"><section className="card"><h2>Ask MailPilot</h2>
       <form onSubmit={async (event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        const result = await action.run(() => send<Generation>("/ai", { prompt, operation: data.get("operation"), use_workspace: data.has("workspace") }));
+        const result = await action.run(() => send<Generation>("/ai", {
+          prompt,
+          operation: data.get("operation"),
+          provider: openClawSelected ? "openclaw" : undefined,
+          use_workspace: !openClawSelected && data.has("workspace"),
+        }));
         if (result) setOutput(result.output);
       }}><label>Request<textarea required maxLength={15000} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Write a professional follow-up for a software internship." /></label>
         <label>Action<select name="operation"><option value="assist">Ask a question</option><option value="generate">Draft email</option>
           <option value="rewrite">Rewrite</option><option value="summarize">Summarize</option><option value="classify">Classify</option></select></label>
-        <label className="check"><input name="workspace" type="checkbox" /> Include recent mailbox and application data with the request</label>
+        {settings.data?.providers.openclaw && <label>Provider<select value={useOpenClaw ? "openclaw" : "default"} onChange={(event) => setUseOpenClaw(event.target.value === "openclaw")}>
+          <option value="default">Workspace default</option><option value="openclaw">OpenClaw (local gateway)</option>
+        </select></label>}
+        {openClawSelected
+          ? <p className="muted">OpenClaw receives only what you type here. Leave out synced email and other private data.</p>
+          : <label className="check"><input name="workspace" type="checkbox" /> Include recent mailbox and application data with the request</label>}
         <div><Button type="submit" disabled={action.busy}><Sparkles size={16} /> {action.busy ? "Generating…" : "Generate"}</Button></div>
-      </form><Feedback action={action} />{settings.data && !settings.data.providers[settings.data.preferences.ai_provider] &&
+      </form><Feedback action={action} />{!openClawSelected && settings.data && !settings.data.providers[settings.data.preferences.ai_provider] &&
         <p className="muted">Check provider availability in <Link href="/workspace/settings/ai">AI Configuration</Link>.</p>}
       {output && <label>Editable result<textarea value={output} onChange={(event) => setOutput(event.target.value)} /></label>}
     </section><section className="card"><h2>Generation history</h2><QueryStatus pending={history.isPending} error={history.error} />

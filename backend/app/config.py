@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
+    openclaw_gateway_token: str = ""
+    openclaw_gateway_port: int = Field(default=18789, ge=1, le=65535)
     storage_path: Path = Path("storage")
     storage_in_database: bool = False
     storage_bucket: str = ""
@@ -55,6 +57,8 @@ class Settings(BaseSettings):
         return url
 
     def ai_provider_ready(self, provider: str) -> bool:
+        if provider == "openclaw":
+            return self.app_env == "development" and bool(self.openclaw_gateway_token.strip())
         if provider == "groq":
             return bool(self.groq_api_key and self.groq_no_training_confirmed)
         if provider == "gemini":
