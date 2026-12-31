@@ -1,17 +1,19 @@
 from datetime import datetime, timedelta
 from typing import Literal
+from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from .auth import CurrentUser, limit_request
 from .config import settings
 from .db import now
 from .http import DB, owned, page, serialize, utc_naive
 from .library import csv_response
-from .models import Account, Application, Audit, Campaign, Contact, Document, Execution, Followup, Generation, Message, Notification, Recipient, Suppression, Template, Workflow
+from .models import Account, Application, AssistantChat, AssistantChatTurn, Audit, Campaign, Contact, Document, Execution, Followup, Generation, Message, Notification, Recipient, Suppression, Template, Workflow
 
 router = APIRouter(prefix="/api")
 STATUSES = ("Interested", "Not Applied", "Applied", "Email Sent", "HR Responded", "Assessment Received",
@@ -41,13 +43,26 @@ class AssistantTurn(BaseModel):
     reply: str = Field(min_length=1, max_length=4000)
 
 
-class AssistantData(BaseModel):
+class ChatPrompt(BaseModel):
     prompt: str = Field(min_length=1, max_length=15_000)
     operation: Literal["assist", "generate", "rewrite", "summarize", "reply", "classify", "personalize"] = "assist"
     provider: Literal["gemini", "openai", "groq", "openclaw"] | None = None
+    use_workspace: bool = False
+
+
+class SavedChatPrompt(ChatPrompt):
+    request_id: UUID
+    revision: int = Field(ge=0)
+
+
+class ChatReplyEdit(BaseModel):
+    revision: int = Field(ge=1)
+    reply: str = Field(min_length=1, max_length=50_000)
+
+
+class AssistantData(ChatPrompt):
     message_id: str | None = None
     recipient_id: str | None = None
-    use_workspace: bool = False
     turns: list[AssistantTurn] = Field(default_factory=list, max_length=6)
 
     def chat_messages(self, system: str, prompt: str):
@@ -175,20 +190,23 @@ def ai_text(provider, prompt):
 def assistant(payload: AssistantData, request: Request, db: DB, user: CurrentUser):
     limit_request(db, request, "ai-generation", 15, identity=user.id)
     provider = payload.provider or user.preferences.get("ai_provider", "gemini")
-    if provider == "openclaw":
-        if payload.message_id is not None or payload.recipient_id is not None or payload.use_workspace:
-            raise HTTPException(422, "OpenClaw accepts only the text entered in the AI Assistant.")
-        output = ai_text(provider, payload.chat_messages(
-            "Write or revise email text using only this conversation. "
-            "Return the requested text. Never claim to have sent a message.",
-            f"{payload.operation}: {payload.prompt}",
-        ))
-    else:
-        output = workspace_ai_text(provider, payload, db, user)
+    output = assistant_output(provider, payload, db, user)
     generation = Generation(user_id=user.id, provider=provider, operation=payload.operation, output=output)
     db.add(generation)
     db.commit()
     return serialize(generation)
+
+
+def assistant_output(provider, payload, db, user):
+    if provider == "openclaw":
+        if payload.message_id is not None or payload.recipient_id is not None or payload.use_workspace:
+            raise HTTPException(422, "OpenClaw accepts only the text entered in the AI Assistant.")
+        return ai_text(provider, payload.chat_messages(
+            "Write or revise email text using only this conversation. "
+            "Return the requested text. Never claim to have sent a message.",
+            f"{payload.operation}: {payload.prompt}",
+        ))
+    return workspace_ai_text(provider, payload, db, user)
 
 
 def workspace_ai_text(provider, payload, db, user):
@@ -222,6 +240,111 @@ def workspace_ai_text(provider, payload, db, user):
 @router.get("/ai")
 def ai_history(db: DB, user: CurrentUser):
     return [serialize(row) for row in page(db, select(Generation).where(Generation.user_id == user.id), Generation, 20)]
+
+
+def chat_turns(chat_id, user_id):
+    return (select(AssistantChatTurn, Generation).join(Generation)
+            .where(AssistantChatTurn.chat_id == chat_id, Generation.user_id == user_id))
+
+
+def chat_detail(db, chat):
+    turns = db.execute(chat_turns(chat.id, chat.user_id).order_by(AssistantChatTurn.position))
+    return {**serialize(chat), "turns": [
+        {"id": turn.id, "prompt": turn.prompt, "reply": turn.edited_reply or generation.output,
+         "operation": generation.operation, "created_at": serialize(turn)["created_at"]}
+        for turn, generation in turns
+    ]}
+
+
+@router.get("/ai/chats")
+def list_chats(db: DB, user: CurrentUser, offset: int = Query(0, ge=0)):
+    rows = db.scalars(select(AssistantChat).where(AssistantChat.user_id == user.id)
+                      .order_by(AssistantChat.updated_at.desc(), AssistantChat.id).offset(offset).limit(31)).all()
+    return {"chats": [serialize(row) for row in rows[:30]],
+            "next_offset": offset + 30 if len(rows) > 30 else None}
+
+
+@router.get("/ai/chats/{chat_id}")
+def get_chat(chat_id: UUID, db: DB, user: CurrentUser):
+    return chat_detail(db, owned(db, AssistantChat, user.id, str(chat_id)))
+
+
+def advance_chat(db, chat, revision):
+    result = db.execute(update(AssistantChat).where(
+        AssistantChat.id == chat.id, AssistantChat.user_id == chat.user_id, AssistantChat.revision == revision,
+    ).values(updated_at=now(), revision=revision + 1))
+    if not result.rowcount:
+        raise HTTPException(409, "This chat changed in another tab. Try again after it refreshes.")
+
+
+@router.post("/ai/chats/{chat_id}/turns")
+def append_chat_turn(chat_id: UUID, payload: SavedChatPrompt, request: Request, db: DB, user: CurrentUser):
+    chat_id, request_id = str(chat_id), str(payload.request_id)
+    chat = db.get(AssistantChat, chat_id)
+    if chat and chat.user_id != user.id:
+        raise HTTPException(404, "Chat not found")
+    turns_query = chat_turns(chat_id, user.id)
+    if chat and db.execute(turns_query.where(AssistantChatTurn.id == request_id)).first():
+        return chat_detail(db, chat)
+    if chat is None and payload.revision:
+        raise HTTPException(404, "Chat not found")
+    if chat and payload.revision != chat.revision:
+        raise HTTPException(409, "This chat changed in another tab. Try again after it refreshes.")
+
+    prompt = payload.prompt.strip()
+    if not prompt:
+        raise HTTPException(422, "Enter a message before sending")
+    limit_request(db, request, "ai-generation", 15, identity=user.id)
+    provider = chat.provider if chat else payload.provider or user.preferences.get("ai_provider", "gemini")
+    use_workspace = chat.use_workspace if chat else payload.use_workspace
+    recent = db.execute(turns_query.order_by(AssistantChatTurn.position.desc()).limit(6)).all() if chat else []
+    context = [
+        AssistantTurn(prompt=turn.prompt[:4000], reply=(turn.edited_reply or generation.output)[:4000])
+        for turn, generation in reversed(recent)
+    ]
+    output = assistant_output(provider, AssistantData(
+        prompt=prompt, operation=payload.operation, use_workspace=use_workspace, turns=context,
+    ), db, user)
+
+    try:
+        if chat:
+            advance_chat(db, chat, payload.revision)
+        else:
+            title = " ".join(prompt.split())
+            chat = AssistantChat(
+                id=chat_id, user_id=user.id, title=title[:97] + "…" if len(title) > 100 else title,
+                provider=provider, use_workspace=use_workspace, updated_at=now(), revision=1,
+            )
+            db.add(chat)
+            db.flush()
+        generation = Generation(user_id=user.id, provider=provider, operation=payload.operation, output=output)
+        db.add(generation)
+        db.flush()
+        db.add(AssistantChatTurn(
+            id=request_id, chat_id=chat.id, generation_id=generation.id, position=payload.revision + 1, prompt=prompt,
+        ))
+        db.commit()
+    except (IntegrityError, HTTPException):
+        db.rollback()
+        if db.execute(turns_query.where(AssistantChatTurn.id == request_id)).first():
+            return chat_detail(db, owned(db, AssistantChat, user.id, chat_id))
+        raise HTTPException(409, "This chat changed in another tab. Try again after it refreshes.") from None
+    return chat_detail(db, chat)
+
+
+@router.patch("/ai/chats/{chat_id}/turns/{turn_id}")
+def edit_chat_reply(chat_id: UUID, turn_id: UUID, payload: ChatReplyEdit, db: DB, user: CurrentUser):
+    chat = owned(db, AssistantChat, user.id, str(chat_id))
+    row = db.execute(chat_turns(chat.id, user.id).where(AssistantChatTurn.id == str(turn_id))).first()
+    if row is None:
+        raise HTTPException(404, "Reply not found")
+    reply = payload.reply.strip()
+    if not reply:
+        raise HTTPException(422, "Enter a reply before saving")
+    advance_chat(db, chat, payload.revision)
+    row[0].edited_reply = reply
+    db.commit()
+    return chat_detail(db, chat)
 
 
 def validate_application(payload):

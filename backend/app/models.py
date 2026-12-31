@@ -194,6 +194,25 @@ class Generation(Owned, Base):
     output: Mapped[str] = mapped_column(Text)
 
 
+class AssistantChat(Owned, Base):
+    __tablename__ = "assistant_chats"
+    title: Mapped[str] = mapped_column(String(100))
+    provider: Mapped[str] = mapped_column(String(16))
+    use_workspace: Mapped[bool] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = mapped_column(index=True)
+    revision: Mapped[int]
+
+
+class AssistantChatTurn(Record, Base):
+    __tablename__ = "assistant_chat_turns"
+    __table_args__ = (UniqueConstraint("chat_id", "position"),)
+    chat_id: Mapped[str] = mapped_column(ForeignKey("assistant_chats.id", ondelete="CASCADE"))
+    generation_id: Mapped[str] = mapped_column(ForeignKey("ai_generations.id", ondelete="CASCADE"), unique=True)
+    position: Mapped[int]
+    prompt: Mapped[str] = mapped_column(Text)
+    edited_reply: Mapped[str | None] = mapped_column(Text)
+
+
 class ImportRun(Owned, Base):
     __tablename__ = "contact_imports"
     report: Mapped[dict] = mapped_column(JSON)

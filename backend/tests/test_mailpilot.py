@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -334,6 +335,52 @@ def test_openclaw_drafts_receive_only_the_prompt(client, monkeypatch):
     assert "openclaw" not in client.get("/api/settings").json()["providers"]
     assert client.post("/api/ai", json=payload).status_code == 503
     assert len(requests) == 1
+
+
+def test_saved_chat_reopens_edits_and_continues(client, monkeypatch):
+    register(client)
+    calls = []
+
+    def reply(provider, messages):
+        calls.append((provider, messages))
+        return "First draft" if len(calls) == 1 else "Follow-up draft"
+
+    monkeypatch.setattr(workspace, "ai_text", reply)
+    chat_path = "/api/ai/chats/" + str(uuid4())
+    first_request = {
+        "request_id": str(uuid4()), "revision": 0, "provider": "groq", "prompt": "Draft a note to Jordan.",
+    }
+    first = client.post(chat_path + "/turns", json=first_request)
+    assert first.status_code == 200, first.text
+    chat = first.json()
+    assert chat["title"] == first_request["prompt"]
+    assert chat["turns"][0]["reply"] == "First draft"
+    assert client.post(chat_path + "/turns", json=first_request).json() == chat
+    assert len(calls) == 1
+    assert client.get(chat_path).json() == chat
+    assert client.get("/api/ai/chats").json()["chats"][0]["id"] == chat["id"]
+
+    turn_path = chat_path + "/turns/" + chat["turns"][0]["id"]
+    edited = client.patch(turn_path, json={"revision": 1, "reply": "Edited first draft"}).json()
+    assert edited["turns"][0]["reply"] == "Edited first draft"
+    assert client.get(chat_path).json() == edited
+    later_request = {"request_id": str(uuid4()), "revision": 1, "prompt": "Make it warmer."}
+    assert client.post(chat_path + "/turns", json=later_request).status_code == 409
+    assert len(calls) == 1
+    later_request["revision"] = 2
+    continued = client.post(chat_path + "/turns", json=later_request).json()
+    assert [turn["reply"] for turn in continued["turns"]] == ["Edited first draft", "Follow-up draft"]
+    assert calls[1][0] == "groq"
+    assert calls[1][1][2] == {"role": "assistant", "content": "Edited first draft"}
+
+    with TestClient(app) as other:
+        register(other, "Other Candidate", "other@example.com")
+        assert other.get("/api/ai/chats").json()["chats"] == []
+        assert other.get(chat_path).status_code == 404
+        assert other.post(chat_path + "/turns", json=first_request).status_code == 404
+        assert other.post(chat_path + "/turns", json=later_request).status_code == 404
+        assert other.patch(turn_path, json={"revision": 3, "reply": "Unauthorized edit"}).status_code == 404
+    assert client.get(chat_path).json() == continued
 
 
 def test_google_oauth_keeps_each_mailpilot_address(client, monkeypatch):

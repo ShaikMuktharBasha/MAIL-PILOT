@@ -1,17 +1,71 @@
 .layout {
   display: grid;
+  grid-template-columns: minmax(215px, 258px) minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
-  max-width: 1020px;
+  max-width: 1220px;
   width: 100%;
   margin-inline: auto;
 }
 
-.chat, .history {
+.chatColumn {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.chat, .history, .sidebar {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
 }
+
+.sidebarHeader {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sidebarHeader h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chatList {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  max-height: min(600px, 66dvh);
+  overflow-y: auto;
+}
+
+.chatList > small { padding: 6px; }
+
+.chatLink {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px;
+  color: var(--foreground);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.chatLink > svg { flex: none; }
+.chatLink > span { display: grid; min-width: 0; }
+.chatLink strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chatLink:hover { background: var(--hover); }
+.chatLink[aria-current="page"] { background: var(--tint); border-color: var(--line); }
+
+.savedProvider { align-self: end; padding: 8px 0; }
+.identity strong { overflow-wrap: anywhere; }
 
 .chat {
   display: flex;
@@ -168,6 +222,12 @@
 
 .historyList p {
   padding: 0 16px 12px;
+}
+
+@media (max-width: 850px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebarHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .chatList { max-height: 180px; }
 }
 
 @media (max-width: 520px) {

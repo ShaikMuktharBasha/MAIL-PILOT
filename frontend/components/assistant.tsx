@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUp, FileText, History, Mail, Plus, Sparkles } from "lucide-react";
-import { formatDate, send } from "@/lib/api";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUp, FileText, History, Mail, MessageSquare, Plus, Sparkles } from "lucide-react";
+import { api, formatDate, send } from "@/lib/api";
 import { useAction, useData, type Settings } from "@/lib/data";
 import { Feedback } from "./forms";
 import { Button } from "./ui/button";
@@ -11,7 +13,12 @@ import { Heading, QueryStatus } from "./states";
 import styles from "./assistant.module.css";
 
 type Generation = { id: string; provider: string; operation: string; created_at: string; output: string };
-type Turn = { prompt: string; generation: Generation };
+type ChatSummary = { id: string; title: string; provider: string; use_workspace: boolean; revision: number; updated_at: string };
+type ChatTurn = { id: string; prompt: string; reply: string; operation: string };
+type Chat = ChatSummary & { turns: ChatTurn[] };
+type ChatPage = { chats: ChatSummary[]; next_offset: number | null };
+const chatPath = "/workspace/assistant";
+const chatsKey = ["assistant-chats"];
 
 const providers = {
   groq: "Groq",
@@ -27,68 +34,146 @@ const suggestions = [
 ];
 
 export function AssistantPage() {
+  const chatId = useSearchParams().get("chat");
+  const [waiting, setWaiting] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
+  const chats = useInfiniteQuery({
+    queryKey: chatsKey,
+    queryFn: ({ pageParam }) => api<ChatPage>("/ai/chats?offset=" + pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+  });
+  const saved = chats.data?.pages.flatMap((page) => page.chats) ?? [];
+
+  function switchChat(id?: string) {
+    if (waiting) return;
+    if (!id) setDraftVersion((version) => version + 1);
+    window.history.pushState(null, "", id ? chatPath + "?chat=" + id : chatPath);
+  }
+
+  return <>
+    <Heading title="AI Assistant" detail="Draft email, refine a reply, or summarize a conversation." />
+    <div className={styles.layout}>
+      <aside className={styles.sidebar} aria-label="Chat history">
+        <header className={styles.sidebarHeader}>
+          <h2><History size={16} aria-hidden="true" /> Chat history</h2>
+          <Button variant="outline" disabled={waiting} onClick={() => switchChat()}>
+            <Plus size={16} aria-hidden="true" /> New chat
+          </Button>
+        </header>
+        <nav className={styles.chatList} aria-label="Saved conversations">
+          <QueryStatus pending={chats.isPending} error={chats.error} retry={() => void chats.refetch()} />
+          {chats.isSuccess && !saved.length && <small>Send a message to save your first chat.</small>}
+          {saved.map((chat) => <button className={styles.chatLink} key={chat.id} type="button"
+            aria-current={chatId === chat.id ? "page" : undefined} disabled={waiting} onClick={() => switchChat(chat.id)}>
+            <MessageSquare size={15} aria-hidden="true" />
+            <span><strong>{chat.title}</strong><small>{formatDate(chat.updated_at)}</small></span>
+          </button>)}
+          {chats.hasNextPage && <Button variant="ghost" disabled={chats.isFetchingNextPage} onClick={() => void chats.fetchNextPage()}>Load older chats</Button>}
+        </nav>
+      </aside>
+      <ChatPanel key={chatId ?? "new-" + draftVersion} chatId={chatId} onWaiting={setWaiting} />
+    </div>
+  </>;
+}
+
+function ChatPanel({ chatId, onWaiting }: { chatId: string | null; onWaiting: (waiting: boolean) => void }) {
   const history = useData<Generation[]>("/ai");
   const settings = useData<Settings>("/settings");
+  const cache = useQueryClient();
+  const current = useData<Chat>("/ai/chats/" + chatId, Boolean(chatId));
   const action = useAction();
-  const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [operation, setOperation] = useState("assist");
+  const [chosenOperation, setOperation] = useState("");
   const [providerChoice, setProviderChoice] = useState("");
-  const [includeWorkspace, setIncludeWorkspace] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [workspaceChoice, setIncludeWorkspace] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; reply: string } | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
+  const retry = useRef<{ chat: string; request: string; contents: string } | null>(null);
+  const chat = current.data;
+  const turns = chat?.turns;
+  const operation = chosenOperation || turns?.at(-1)?.operation || "assist";
   const readyProviders = Object.entries(providers).filter(([id]) => settings.data?.providers[id]);
   const defaultProvider = settings.data?.preferences.ai_provider ?? "";
-  const provider = providerChoice || (settings.data?.providers[defaultProvider] ? defaultProvider : "");
+  const provider = chat?.provider || providerChoice || (settings.data?.providers[defaultProvider] ? defaultProvider : "");
+  const includeWorkspace = chat?.use_workspace ?? workspaceChoice;
   const ready = Boolean(provider && settings.data?.providers[provider]);
   const openClawSelected = provider === "openclaw";
-  const chatStarted = turns.length > 0 || Boolean(pending);
+  const turnCount = turns?.length ?? 0;
+  const chatStarted = Boolean(chatId || pending);
 
   useEffect(() => {
     const panel = transcript.current;
     if (panel) panel.scrollTop = panel.scrollHeight;
-  }, [turns.length, pending]);
+  }, [turnCount, pending]);
+
+  function saveToCache(saved: Chat) {
+    cache.setQueryData(["/ai/chats/" + saved.id], saved);
+    void cache.invalidateQueries({ queryKey: chatsKey });
+    void cache.invalidateQueries({ queryKey: ["/ai"] });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || !prompt.trim() || submitting.current) return;
+    if (!ready || !prompt.trim() || editing || submitting.current || (chatId && !chat)) return;
     submitting.current = true;
+    onWaiting(true);
     const request = prompt.trim();
+    const location = window.location.href;
+    const contents = JSON.stringify({ request, operation, provider, includeWorkspace, revision: chat?.revision ?? 0 });
+    const previous = retry.current;
+    const ids = previous?.contents === contents ? previous : {
+      chat: chatId ?? previous?.chat ?? crypto.randomUUID(),
+      request: crypto.randomUUID(),
+      contents,
+    };
+    retry.current = ids;
     setPrompt("");
     setPending(request);
-    setEditing(null);
-    const result = await action.run(() => send<Generation>("/ai", {
+    const result = await action.run(() => send<Chat>("/ai/chats/" + ids.chat + "/turns", {
       prompt: request,
       operation,
+      request_id: ids.request,
+      revision: chat?.revision ?? 0,
       provider,
       use_workspace: !openClawSelected && includeWorkspace,
-      turns: turns.filter(({ generation }) => generation.output.trim()).slice(-6).map(({ prompt: previous, generation }) => ({
-        prompt: previous.slice(0, 4000),
-        reply: generation.output.slice(0, 4000),
-      })),
-    }));
+    }), "", false);
     if (result) {
-      setProviderChoice(result.provider);
-      setTurns((previous) => [...previous, { prompt: request, generation: result }]);
+      retry.current = null;
+      saveToCache(result);
+      if (!chatId && window.location.href === location) {
+        window.history.replaceState(null, "", chatPath + "?chat=" + result.id);
+      }
     } else {
       setPrompt(request);
+      if (chatId) void current.refetch();
+      else void cache.invalidateQueries({ queryKey: chatsKey });
     }
     setPending("");
     submitting.current = false;
+    onWaiting(false);
   }
 
-  function newChat() {
-    setTurns([]);
-    setPrompt("");
-    setOperation("assist");
-    setIncludeWorkspace(false);
-    setEditing(null);
-    setCopyStatus("");
-    composer.current?.focus();
+  async function saveEdit() {
+    if (!chat || !editing || !editing.reply.trim() || submitting.current) return;
+    submitting.current = true;
+    onWaiting(true);
+    const result = await action.run(() => send<Chat>("/ai/chats/" + chat.id + "/turns/" + editing.id, {
+      revision: chat.revision,
+      reply: editing.reply,
+    }, "PATCH"), "", false);
+    if (result) {
+      saveToCache(result);
+      setEditing(null);
+    } else {
+      void current.refetch();
+    }
+    submitting.current = false;
+    onWaiting(false);
   }
 
   async function copy(text: string) {
@@ -101,12 +186,10 @@ export function AssistantPage() {
   }
 
   return <>
-    <Heading title="AI Assistant" detail="Draft email, refine a reply, or summarize a conversation." />
-    <div className={styles.layout}>
+    <div className={styles.chatColumn}>
       <section className={styles.chat} aria-label="MailPilot chat">
         <header className={styles.header}>
-          <span className={styles.identity}><span className="icon-box"><Sparkles size={18} aria-hidden="true" /></span><strong>MailPilot</strong></span>
-          <Button variant="outline" disabled={action.busy || (!chatStarted && !prompt)} onClick={newChat}><Plus size={16} aria-hidden="true" /> New chat</Button>
+          <span className={styles.identity}><span className="icon-box"><Sparkles size={18} aria-hidden="true" /></span><strong>{chat?.title || "New conversation"}</strong></span>
         </header>
         <div className={styles.transcript} ref={transcript} role="log" aria-label="Conversation">
           {!chatStarted && <div className={styles.welcome}>
@@ -120,21 +203,20 @@ export function AssistantPage() {
               }}>{suggestion.label}</Button>
             )}</div>
           </div>}
-          {turns.map(({ prompt: request, generation }) => <div key={generation.id} className={styles.turn}>
-            <div className={styles.userMessage}><span>You</span><p>{request}</p></div>
+          {chatId && <QueryStatus pending={current.isPending} error={current.error} retry={() => void current.refetch()} />}
+          {turns?.map((turn) => <div key={turn.id} className={styles.turn}>
+            <div className={styles.userMessage}><span>You</span><p>{turn.prompt}</p></div>
             <div className={styles.reply}>
               <span className={styles.replyLabel}><Sparkles size={15} aria-hidden="true" /> MailPilot</span>
-              {editing === generation.id ? <textarea aria-label="Edit response" autoFocus value={generation.output} onChange={(event) => {
-                const output = event.target.value;
-                setTurns((previous) => previous.map((turn) => turn.generation.id === generation.id
-                  ? { ...turn, generation: { ...turn.generation, output } }
-                  : turn));
-              }} /> : <p>{generation.output}</p>}
+              {editing?.id === turn.id ? <textarea aria-label="Edit response" autoFocus value={editing.reply}
+                readOnly={action.busy} maxLength={50000} onChange={(event) => setEditing({ id: turn.id, reply: event.target.value })} />
+                : <p>{turn.reply}</p>}
               <div className={styles.replyActions}>
-                <Button variant="ghost" disabled={action.busy} onClick={() => setEditing(editing === generation.id ? null : generation.id)}>
-                  {editing === generation.id ? "Done editing" : "Edit response"}
-                </Button>
-                <Button variant="ghost" onClick={() => void copy(generation.output)}>Copy</Button>
+                {editing?.id === turn.id ? <>
+                  <Button variant="outline" disabled={action.busy || !editing.reply.trim()} onClick={() => void saveEdit()}>Save changes</Button>
+                  <Button variant="ghost" disabled={action.busy} onClick={() => setEditing(null)}>Cancel</Button>
+                </> : <Button variant="ghost" disabled={action.busy || Boolean(editing)} onClick={() => setEditing({ id: turn.id, reply: turn.reply })}>Edit response</Button>}
+                <Button variant="ghost" onClick={() => void copy(turn.reply)}>Copy</Button>
               </div>
             </div>
           </div>)}
@@ -149,7 +231,9 @@ export function AssistantPage() {
               <option value="assist">Ask a question</option><option value="generate">Draft email</option>
               <option value="rewrite">Rewrite</option><option value="summarize">Summarize</option><option value="classify">Classify</option>
             </select></label>
-            {readyProviders.length > 0 && <label>Provider<select required disabled={chatStarted} value={ready ? provider : ""} onChange={(event) => setProviderChoice(event.target.value)}>
+            {chat && <small className={styles.savedProvider}>{providers[chat.provider as keyof typeof providers] ?? chat.provider}
+              {!ready && " · Unavailable"}</small>}
+            {!chatId && readyProviders.length > 0 && <label>Provider<select required disabled={chatStarted} value={ready ? provider : ""} onChange={(event) => setProviderChoice(event.target.value)}>
               <option value="" disabled>Choose a provider</option>
               {readyProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
             </select></label>}
@@ -163,14 +247,15 @@ export function AssistantPage() {
                   event.currentTarget.form?.requestSubmit();
                 }
               }} />
-            <Button type="submit" disabled={action.busy || !ready || !prompt.trim()} aria-label="Send message"><ArrowUp size={19} aria-hidden="true" /></Button>
+            <Button type="submit" disabled={action.busy || !ready || !prompt.trim() || Boolean(editing) || Boolean(chatId && !chat)}
+              aria-label="Send message"><ArrowUp size={19} aria-hidden="true" /></Button>
           </div>
           {openClawSelected ? <small>OpenClaw receives messages from this chat. Leave out synced email and other private data.</small> :
             <label className="check"><input type="checkbox" checked={includeWorkspace} disabled={chatStarted} onChange={(event) => setIncludeWorkspace(event.target.checked)} />
               Include recent mailbox and application data</label>}
           <QueryStatus pending={settings.isPending} error={settings.error} retry={() => void settings.refetch()} />
           {settings.data && readyProviders.length === 0 && <p className="muted">Ask the server operator to configure a provider. <Link href="/workspace/settings/ai">AI Configuration</Link></p>}
-          {prompt && <Feedback action={action} />}
+          <Feedback action={action} />
           <span role="status" className={styles.status}>{copyStatus}</span>
         </form>
       </section>
