@@ -58,6 +58,7 @@ export function AssistantBubble({ open, onOpenChange, userId }: {
   const routeChat = dedicated ? params.get("chat") : null;
   const [activeChat, setActiveChat] = useState<string | null>(null);
   const [used, setUsed] = useState(false);
+  const floating = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const selectionKey = "mailpilot-assistant-chat:" + userId;
@@ -72,14 +73,41 @@ export function AssistantBubble({ open, onOpenChange, userId }: {
     if (open) {
       setUsed(true);
       heading.current?.focus();
+    } else if (used) {
+      launcher.current?.focus();
     }
+  }, [open, used]);
+
+  useEffect(() => {
+    const bubble = floating.current;
+    const viewport = window.visualViewport;
+    if (!open || !bubble || !viewport) return;
+
+    const fitVisibleViewport = () => {
+      const bottom = Math.max(0, document.documentElement.clientHeight - viewport.offsetTop - viewport.height);
+      bubble.style.setProperty("--assistant-visible-height", `${viewport.height}px`);
+      bubble.style.setProperty("--assistant-bottom-offset", `${bottom}px`);
+      bubble.toggleAttribute("data-short-viewport", viewport.height < 420);
+    };
+
+    fitVisibleViewport();
+    viewport.addEventListener("resize", fitVisibleViewport);
+    viewport.addEventListener("scroll", fitVisibleViewport);
+    window.addEventListener("resize", fitVisibleViewport);
+    return () => {
+      viewport.removeEventListener("resize", fitVisibleViewport);
+      viewport.removeEventListener("scroll", fitVisibleViewport);
+      window.removeEventListener("resize", fitVisibleViewport);
+      bubble.style.removeProperty("--assistant-visible-height");
+      bubble.style.removeProperty("--assistant-bottom-offset");
+      bubble.removeAttribute("data-short-viewport");
+    };
   }, [open]);
 
   if (dedicated && params.get("view") === "full") return null;
 
   function close() {
     onOpenChange(false);
-    launcher.current?.focus();
   }
 
   function selectChat(id: string | null, replace?: boolean) {
@@ -97,7 +125,7 @@ export function AssistantBubble({ open, onOpenChange, userId }: {
     }
   }
 
-  return <div className={styles.floating}>
+  return <div className={styles.floating} ref={floating}>
     {(open || used) && <section id="mailpilot-assistant-popup" className={styles.popup} hidden={!open}
       role="dialog" aria-labelledby="assistant-popup-title" onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented && !(event.target as HTMLElement).closest("dialog[open]")) {
@@ -415,19 +443,27 @@ function ChatPanel({ chatId, onWaiting, onCreated, compact }: {
             <p className={styles.replyLabel}><Sparkles size={15} aria-hidden="true" /> MailPilot is drafting…</p>
           </div>}
         </div>
-        <form className={styles.composer} onSubmit={submit}>
-          <div className={styles.controls}>
-            <label>Action<select value={operation} disabled={action.busy} onChange={(event) => setOperation(event.target.value)}>
-              <option value="assist">Ask a question</option><option value="generate">Draft email</option>
-              <option value="rewrite">Rewrite</option><option value="summarize">Summarize</option><option value="classify">Classify</option>
-            </select></label>
-            {chat && <small className={styles.savedProvider}>{providers[chat.provider as keyof typeof providers] ?? chat.provider}
-              {!ready && " · Unavailable"}</small>}
-            {!chatId && readyProviders.length > 0 && <label>Provider<select required disabled={chatStarted} value={ready ? provider : ""} onChange={(event) => setProviderChoice(event.target.value)}>
-              <option value="" disabled>Choose a provider</option>
-              {readyProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-            </select></label>}
+        <form className={styles.composer} data-provider-ready={ready} onSubmit={submit}>
+          <div className={styles.composerOptions}>
+            <div className={styles.controls}>
+              <label>Action<select value={operation} disabled={action.busy} onChange={(event) => setOperation(event.target.value)}>
+                <option value="assist">Ask a question</option><option value="generate">Draft email</option>
+                <option value="rewrite">Rewrite</option><option value="summarize">Summarize</option><option value="classify">Classify</option>
+              </select></label>
+              {chat && <small className={styles.savedProvider}>{providers[chat.provider as keyof typeof providers] ?? chat.provider}
+                {!ready && " · Unavailable"}</small>}
+              {!chatId && readyProviders.length > 0 && <label>Provider<select required disabled={chatStarted} value={ready ? provider : ""} onChange={(event) => setProviderChoice(event.target.value)}>
+                <option value="" disabled>Choose a provider</option>
+                {readyProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+              </select></label>}
+            </div>
+            {openClawSelected ? <small>OpenClaw receives messages from this chat. Leave out synced email and other private data.</small> :
+              <label className="check"><input type="checkbox" checked={includeWorkspace} disabled={chatStarted} onChange={(event) => setIncludeWorkspace(event.target.checked)} />
+                Include recent mailbox and application data</label>}
+            <QueryStatus pending={settings.isPending} error={settings.error} retry={() => void settings.refetch()} />
+            {settings.data && readyProviders.length === 0 && <p className="muted">Ask the server operator to configure a provider. <Link href="/workspace/settings/ai">AI Configuration</Link></p>}
           </div>
+          <Feedback action={action} />
           <div className={styles.input}>
             <textarea aria-label="Message MailPilot" placeholder={chatStarted ? "Ask a follow-up…" : "Message MailPilot…"}
               ref={composer} maxLength={15000} value={prompt} readOnly={action.busy}
@@ -440,12 +476,6 @@ function ChatPanel({ chatId, onWaiting, onCreated, compact }: {
             <Button type="submit" disabled={action.busy || !ready || !prompt.trim() || Boolean(editing) || Boolean(chatId && !chat)}
               aria-label="Send message"><ArrowUp size={19} aria-hidden="true" /></Button>
           </div>
-          {openClawSelected ? <small>OpenClaw receives messages from this chat. Leave out synced email and other private data.</small> :
-            <label className="check"><input type="checkbox" checked={includeWorkspace} disabled={chatStarted} onChange={(event) => setIncludeWorkspace(event.target.checked)} />
-              Include recent mailbox and application data</label>}
-          <QueryStatus pending={settings.isPending} error={settings.error} retry={() => void settings.refetch()} />
-          {settings.data && readyProviders.length === 0 && <p className="muted">Ask the server operator to configure a provider. <Link href="/workspace/settings/ai">AI Configuration</Link></p>}
-          <Feedback action={action} />
           <span role="status" className={styles.status}>{copyStatus}</span>
         </form>
       </section>

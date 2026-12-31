@@ -11,9 +11,11 @@
 .floating {
   --widget-inline: max(14px, env(safe-area-inset-right));
   --widget-bottom: max(14px, env(safe-area-inset-bottom));
+  --popup-gap: 66px;
+  --launcher-when-open: grid;
   position: fixed;
   right: var(--widget-inline);
-  bottom: var(--widget-bottom);
+  bottom: calc(var(--widget-bottom) + var(--assistant-bottom-offset, 0px));
   z-index: 12;
 }
 
@@ -32,15 +34,29 @@
 }
 
 .launcher:hover { background: #e3fac6; }
+.launcher[aria-expanded="true"] { display: var(--launcher-when-open); }
+
+.floating[data-short-viewport] {
+  --popup-gap: 0px;
+  --launcher-when-open: none;
+}
+
+@media (max-width: 600px), (max-height: 420px) {
+  .floating {
+    --popup-gap: 0px;
+    --launcher-when-open: none;
+  }
+}
 
 .popup {
   position: absolute;
   right: 0;
-  bottom: 66px;
+  bottom: var(--popup-gap);
   display: flex;
   flex-direction: column;
   width: min(416px, calc(100vw - var(--widget-inline) - 12px));
-  height: min(620px, calc(100dvh - var(--widget-bottom) - 76px));
+  height: min(620px, calc(var(--assistant-visible-height, 100dvh) - var(--widget-bottom) - var(--popup-gap) - max(10px, env(safe-area-inset-top))));
+  container: assistant-popup / size;
   border: 1px solid var(--line);
   border-radius: 17px;
   overflow: hidden;
@@ -58,6 +74,7 @@
 }
 
 .popupHeader {
+  flex: none;
   justify-content: space-between;
   padding: 8px 11px 8px 14px;
   color: #f2f8f0;
@@ -91,6 +108,7 @@
 }
 
 .compactToolbar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -123,12 +141,21 @@
 .compact .welcome h2 { font-size: 19px; }
 .compact .suggestions { gap: 5px; }
 .compact .suggestions button { min-height: 32px; padding: 4px 8px; white-space: normal; }
-.compact .composer { padding: 9px 12px; gap: 6px; max-height: 55%; overflow-y: auto; }
+.compact .composer { flex: none; padding: 9px 12px; gap: 6px; }
+.composerOptions { display: grid; gap: 8px; }
+.compact .composerOptions { max-height: 105px; overflow: auto; padding: 2px; }
 .compact .controls { gap: 6px; }
 .compact .controls label { flex: 1 1 112px; }
 .compact .controls select { min-height: 32px; padding: 4px 6px; }
-.compact .input textarea { min-height: 45px; }
+.compact .input textarea { min-height: 45px; max-height: 90px; resize: none; font-size: 16px; }
 .compact .composer :global(.check) { font-size: 12px; }
+
+@container assistant-popup (max-height: 325px) {
+  .compactToolbar, .compact .header, .compact .sidebar { display: none; }
+  .compact .transcript { padding-block: 5px; }
+  .compact .composerOptions { max-height: 52px; }
+  .compact .composer[data-provider-ready="true"]:has(.input textarea:focus) .composerOptions { display: none; }
+}
 
 .chatColumn {
   display: grid;
