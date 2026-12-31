@@ -3,19 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Inbox, Link2, Shield, Sparkles } from "lucide-react";
+import { ArrowRight, Inbox, Link2, Shield } from "lucide-react";
 import { api, formatDate, send, type User } from "@/lib/api";
 import { useAction, useData, type Accounts, type Settings } from "@/lib/data";
 import { Feedback, Fields, Table } from "./forms";
 import { Button } from "./ui/button";
 import { Empty, Heading, QueryStatus } from "./states";
-
-const aiProviders = {
-  groq: "Groq",
-  gemini: "Google Gemini",
-  openai: "OpenAI",
-  openclaw: "OpenClaw (local gateway)",
-};
 
 export function ConnectedAccounts() {
   const result = useData<Accounts>("/accounts");
@@ -151,55 +144,6 @@ export function Onboarding() {
         {step < steps.length - 1 ? <Button disabled={action.busy} onClick={() => setStep(step + 1)}>{step ? "Continue or skip" : "Set up recruiter outreach"}</Button> :
           <Button disabled={action.busy || !values.data} onClick={() => finish("/workspace")}>Open dashboard</Button>}</div>
     </section>{step === 3 && <ProfilePage embedded onSaved={() => setStep(4)} />}
-  </>;
-}
-
-type Generation = { id: string; provider: string; operation: string; created_at: string; output: string };
-
-export function AssistantPage() {
-  const history = useData<Generation[]>("/ai");
-  const settings = useData<Settings>("/settings");
-  const action = useAction();
-  const [prompt, setPrompt] = useState("");
-  const [output, setOutput] = useState("");
-  const [providerChoice, setProviderChoice] = useState("");
-  const readyProviders = Object.entries(aiProviders).filter(([id]) => settings.data?.providers[id]);
-  const defaultProvider = settings.data?.preferences.ai_provider ?? "";
-  const provider = providerChoice || (settings.data?.providers[defaultProvider] ? defaultProvider : "");
-  const ready = Boolean(provider && settings.data?.providers[provider]);
-  const openClawSelected = provider === "openclaw";
-  return <><Heading title="AI Assistant" detail="Draft emails, summarize conversations, and review application activity." />
-    <div className="grid-two"><section className="card"><h2>Ask MailPilot</h2>
-      <form onSubmit={async (event) => {
-        event.preventDefault();
-        if (!ready) return;
-        const data = new FormData(event.currentTarget);
-        const result = await action.run(() => send<Generation>("/ai", {
-          prompt,
-          operation: data.get("operation"),
-          provider,
-          use_workspace: !openClawSelected && data.has("workspace"),
-        }));
-        if (result) setOutput(result.output);
-      }}><label>Request<textarea required maxLength={15000} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Write a professional follow-up for a software internship." /></label>
-        <label>Action<select name="operation"><option value="assist">Ask a question</option><option value="generate">Draft email</option>
-          <option value="rewrite">Rewrite</option><option value="summarize">Summarize</option><option value="classify">Classify</option></select></label>
-        {readyProviders.length > 0 && <label>Provider<select required value={ready ? provider : ""} onChange={(event) => setProviderChoice(event.target.value)}>
-          <option value="" disabled>Choose a configured provider</option>
-          {readyProviders.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-        </select></label>}
-        {openClawSelected
-          ? <p className="muted">OpenClaw receives only what you type here. Leave out synced email and other private data.</p>
-          : <label className="check"><input name="workspace" type="checkbox" /> Include recent mailbox and application data with the request</label>}
-        <div><Button type="submit" disabled={action.busy || !ready}><Sparkles size={16} /> {action.busy ? "Generating…" : "Generate"}</Button></div>
-      </form><Feedback action={action} />
-      <QueryStatus pending={settings.isPending} error={settings.error} retry={() => void settings.refetch()} />
-      {settings.data && readyProviders.length === 0 &&
-        <p className="muted">AI generation needs a provider configured by the server operator. View <Link href="/workspace/settings/ai">AI Configuration</Link>.</p>}
-      {output && <label>Editable result<textarea value={output} onChange={(event) => setOutput(event.target.value)} /></label>}
-    </section><section className="card"><h2>Generation history</h2><QueryStatus pending={history.isPending} error={history.error} />
-      {history.data && (history.data.length ? history.data.map((item) => <details key={item.id}><summary>{item.operation} · {item.provider} · {formatDate(item.created_at)}</summary><p className="prewrap">{item.output}</p></details>) : <Empty>No AI generations yet.</Empty>)}
-    </section></div>
   </>;
 }
 

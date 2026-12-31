@@ -274,11 +274,13 @@ def test_groq_inference_uses_selected_model(client, monkeypatch):
     monkeypatch.setattr(workspace.settings(), "groq_api_key", "synthetic-key")
     monkeypatch.setattr(workspace.settings(), "groq_no_training_confirmed", True)
 
+    calls = []
+
     def completion(url, *, headers, json, timeout):
         assert url == "https://api.groq.com/openai/v1/chat/completions"
         assert headers["Authorization"] == "Bearer synthetic-key"
         assert json["model"] == "openai/gpt-oss-120b"
-        assert "Hello" in json["messages"][1]["content"]
+        calls.append(json["messages"])
         return workspace.httpx.Response(200, request=workspace.httpx.Request("POST", url),
                                         json={"choices": [{"message": {"content": "Synthetic reply"}}]})
 
@@ -286,6 +288,16 @@ def test_groq_inference_uses_selected_model(client, monkeypatch):
     assert client.put("/api/settings", json={"ai_provider": "groq"}).status_code == 200
     result = client.post("/api/ai", json={"prompt": "Hello"}).json()
     assert (result["provider"], result["output"]) == ("groq", "Synthetic reply")
+    followup = client.post("/api/ai", json={
+        "prompt": "Make it shorter.",
+        "turns": [{"prompt": "Hello", "reply": result["output"]}],
+    })
+    assert followup.status_code == 200
+    assert "Hello" in calls[0][1]["content"]
+    assert calls[1][1:3] == [
+        {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Synthetic reply"},
+    ]
+    assert calls[1][-1]["content"].startswith("assist: Make it shorter.")
 
 
 def test_openclaw_drafts_receive_only_the_prompt(client, monkeypatch):
